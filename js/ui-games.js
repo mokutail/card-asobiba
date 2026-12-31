@@ -43,8 +43,8 @@ function flash(text) { return h('div', { class: 'flash' }, text); }
 function memory(v, ctx, turn) {
   const n = v.board.length;
   const wide = window.innerWidth > 720;
-  const cols = { 12: 4, 16: 4, 24: 6, 36: 6, 52: wide ? 13 : 7 }[n] || Math.ceil(Math.sqrt(n * 1.4));
-  const maxCard = n >= 52 ? 64 : n >= 36 ? 74 : 86;
+  const cols = { 12: 4, 16: 4, 24: 6, 36: 6, 52: wide ? 13 : 7, 104: wide ? 13 : 8 }[n] || Math.ceil(Math.sqrt(n * 1.4));
+  const maxCard = n >= 104 ? 58 : n >= 52 ? 64 : n >= 36 ? 74 : 86;
   const myTurn = v.phase === 'play' && turn === ctx.seat;
   const wasOpen = prev?.gameId === 'memory' && prev.board ? prev.board.map(b => b.open || b.by >= 0) : [];
   const board = h('div', { class: 'board', style: { gridTemplateColumns: `repeat(${cols}, 1fr)`, maxWidth: `${cols * (maxCard + 8)}px` } },

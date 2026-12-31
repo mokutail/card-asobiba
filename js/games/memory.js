@@ -18,24 +18,28 @@ export default {
     { key: 'mode', label: 'ルール', type: 'select', default: 'double',
       choices: [['normal', 'ふつう（数字だけ）'], ['double', 'ダブル（数字＋絵柄）']] },
     { key: 'count', label: '枚数', type: 'select', default: 24,
-      choices: [[12, '12枚'], [16, '16枚'], [24, '24枚'], [36, '36枚'], [52, '52枚']] },
+      choices: [[12, '12枚'], [16, '16枚'], [24, '24枚'], [36, '36枚'], [52, '52枚']],
+      // ダブルはトランプ2組なので、全部使うと104枚
+      choicesFor: o => (o.mode === 'double'
+        ? [[16, '16枚'], [24, '24枚'], [36, '36枚'], [52, '52枚'], [104, '104枚（2組ぜんぶ）']]
+        : [[12, '12枚'], [16, '16枚'], [24, '24枚'], [36, '36枚'], [52, '52枚（1組ぜんぶ）']]) },
   ],
 
   setup(players, opt, rng = Math.random) {
-    const pairs = Math.max(2, Math.min(26, Math.floor((+opt.count || 24) / 2)));
+    const double = opt.mode === 'double';
+    const pairs = Math.max(2, Math.min(double ? 52 : 26, Math.floor((+opt.count || 24) / 2)));
     const ranks = shuffle([...Array(13)].map((_, i) => i + 1), rng);
     const cards = [];
-    if (opt.mode === 'double') {
-      // 同じ数字の別の絵柄がまぎれるよう、数字を先に選んでから絵柄を2つずつ選ぶ
-      let i = 0;
-      while (cards.length < pairs * 2) {
+    if (double) {
+      // トランプ2組。同じ数字の別の絵柄がまぎれるよう、数字ごとに絵柄の順番を決めて
+      // 1周目は各数字から2つの絵柄、2周目で残り2つの絵柄を、それぞれ2枚ずつ入れる
+      const suitOrder = ranks.map(() => shuffle([...SUITS], rng));
+      for (let i = 0; cards.length < pairs * 2 && i < 26; i++) {
         const r = ranks[i % 13];
-        const suits = shuffle([...SUITS], rng);
         const k = Math.floor(i / 13) * 2;
-        for (const s of suits.slice(k, k + 2)) {
-          if (cards.length < pairs * 2) cards.push(s + r, s + r);
+        for (const su of suitOrder[i % 13].slice(k, k + 2)) {
+          if (cards.length < pairs * 2) cards.push(su + r, su + r);
         }
-        i++;
       }
     } else {
       // ふつう：数字ごとに「2枚組」を最大2組（4枚）まで作る

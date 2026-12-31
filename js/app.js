@@ -125,11 +125,26 @@ function defaultLocalPlayers(g) {
     ...[...Array(n - 1)].map((_, i) => ({ name: `CPU${i + 1}`, icon: 'cpu', cpu: true, level: 'normal' }))];
 }
 
+const choicesOf = (o, opts) => (o.choicesFor ? o.choicesFor(opts) : o.choices);
+// ほかの設定を変えたせいで選べなくなった値を、選べる値に直す
+export function fixOptions(g, opts) {
+  const fixed = {};
+  for (const o of g.options) {
+    const list = choicesOf(o, opts).map(c => String(c[0]));
+    const cur = String(opts[o.key] ?? o.default);
+    if (!list.includes(cur)) {
+      const want = list.includes(String(o.default)) ? o.default : choicesOf(o, opts)[0][0];
+      fixed[o.key] = want;
+      opts[o.key] = want;
+    }
+  }
+  return fixed;
+}
 function optionEditor(g, opts, onChange, disabled = false) {
   if (!g.options.length) return h('p', { class: 'muted' }, 'このゲームには選べるルールはありません。');
   return h('div', { class: 'opts' }, g.options.map(o => h('label', null, o.label,
     h('select', { class: 'text', disabled, onchange: e => onChange(o.key, isNaN(+e.target.value) ? e.target.value : +e.target.value) },
-      o.choices.map(([v, t]) => h('option', { value: v, selected: String(opts[o.key] ?? o.default) === String(v) }, t))))));
+      choicesOf(o, opts).map(([v, t]) => h('option', { value: v, selected: String(opts[o.key] ?? o.default) === String(v) }, t))))));
 }
 
 function localSetup(gameId) {
@@ -143,7 +158,7 @@ function localSetup(gameId) {
       h('p', { class: 'lead', style: { color: '#fff' } }, g.desc),
       h('div', { class: 'grid2' },
         h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, 'ルール'),
-          optionEditor(g, local.options, (k, v) => { local.options[k] = v; })),
+          optionEditor(g, local.options, (k, v) => { local.options[k] = v; fixOptions(g, local.options); draw(); })),
         h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, `参加する人（${P.length}人）`),
           ...P.map((p, i) => h('div', { class: 'row', style: { marginBottom: '8px' } },
             av(p.icon, 30),
@@ -380,7 +395,11 @@ async function roomPage(code) {
                 C.setRoom(code, upd);
               } }, gameArt(x.id, 24), x.name)))
             : h('h2', { style: { margin: '6px 0' } }, g.name),
-          optionEditor(g, room.options || {}, (k, val) => C.setRoom(code, { [`options/${k}`]: val }), !isHost),
+          optionEditor(g, room.options || {}, (k, val) => {
+            const next = { ...(room.options || {}), [k]: val };
+            const fixed = fixOptions(g, next);
+            C.setRoom(code, Object.fromEntries(Object.entries({ [k]: val, ...fixed }).map(([kk, vv]) => [`options/${kk}`, vv])));
+          }, !isHost),
           g.note ? h('p', { class: 'muted' }, g.note) : null)),
       h('h2', { class: 'on-sky' }, `参加者　${Object.keys(seats).length}／${g.maxPlayers}人`),
       h('div', { class: 'seats' }, [...keys, ...extra].map(k => {
