@@ -11,7 +11,7 @@ export default {
   tint: '#F1DDA6',
   desc: '2枚めくって同じならペア。「ダブル」は数字と絵柄の両方がそろわないとペアになりません。',
   minPlayers: 1,
-  maxPlayers: 4,
+  maxPlayers: 8,
   cpu: true,
   hidden: false, // 手札がないので、1台で遊ぶときも画面を隠す必要なし
   options: [
