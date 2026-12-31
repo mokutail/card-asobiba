@@ -1,5 +1,6 @@
 import { h, toast, modal, copyText, sound, clean, cardEl, av, who } from './ui.js';
 import { gameArt, icon, medal } from './art.js';
+import { hanaEl } from './hanafuda-art.js';
 import { renderTable, resetTable } from './ui-games.js';
 import { GAMES, GAME_LIST, Driver, defaultOptions } from './games/index.js';
 import * as C from './cloud.js';
@@ -72,6 +73,13 @@ function openGame(g) {
   });
 }
 
+const GROUPS = [
+  ['トランプ', ['memory', 'lastcall', 'daifugo', 'oldmaid', 'sevens', 'doubt', 'speed', 'blackjack', 'highlow']],
+  ['花札', ['koikoi', 'bakappana']],
+  ['盤のゲーム', ['chess', 'go']],
+  ['みんなで話して遊ぶ', ['naruki']],
+];
+
 function home() {
   const codeIn = h('input', { class: 'text code grow', placeholder: 'コード', maxLength: 6, 'aria-label': '部屋コード' });
   const join = () => {
@@ -81,16 +89,21 @@ function home() {
     location.hash = '#/room/' + code;
   };
   codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
-  // 扇形に広げた手札（毎回ちがうカード）
-  const pool = ['H1', 'S7', 'D13', 'C12', 'H10', 'S11', 'D2', 'C9', 'H5', 'S1'].sort(() => Math.random() - 0.5).slice(0, 5);
-  const fan = h('div', { class: 'fan', 'aria-hidden': 'true' }, pool.map((c, i) =>
-    cardEl(c, { style: { transform: `rotate(${(i - 2) * 13}deg) translateY(${Math.abs(i - 2) * 6}px)` } })));
+  // 扇形に広げた手札（トランプと花札をまぜる）
+  const tr = ['H1', 'S13', 'D12', 'C7', 'H10', 'S1'].sort(() => Math.random() - 0.5);
+  const hf = ['1-0', '3-0', '8-0', '12-0', '9-0', '6-0'].sort(() => Math.random() - 0.5);
+  const items = [tr[0], 'hf:' + hf[0], tr[1], 'hf:' + hf[1], tr[2]];
+  const fan = h('div', { class: 'fan', 'aria-hidden': 'true' }, items.map((c, i) => {
+    const el = c.startsWith('hf:') ? hanaEl(c.slice(3), { cls: 'pcard' }) : cardEl(c);
+    el.style.transform = `rotate(${(i - 2) * 13}deg) translateY(${Math.abs(i - 2) * 6}px)`;
+    return el;
+  }));
   const invites = h('div');
   $main.replaceChildren(
     invites,
     h('section', { class: 'hero' },
       h('div', null,
-        h('h1', { class: 'on-sky' }, '友達とトランプ。', h('br'), 'URLを送るだけ。'),
+        h('h1', null, 'トランプも花札も、', h('br'), 'URLひとつで友達と。'),
         h('p', { class: 'lead' }, '登録もアプリもいりません。登録すると戦績とランキングが残ります。'),
         fan),
       h('div', { class: 'card-box join-box' },
@@ -99,9 +112,11 @@ function home() {
         h('div', { class: 'row' }, codeIn, h('button', { class: 'btn green', onclick: join }, '入る')),
         h('a', { class: 'btn block', href: '#/local/memory' }, 'この端末だけで遊ぶ'),
         !C.configured() ? h('div', { class: 'notice' }, 'いまは「この端末だけで遊ぶ」だけ使えます。') : null)),
-    h('h2', { class: 'on-sky' }, 'あそべるゲーム'),
-    h('div', { class: 'gtiles' }, GAME_LIST.map(g => h('button', { class: 'gtile', onclick: () => openGame(g) },
-      artBox(g, 58), h('span', { class: 'gname' }, g.name), h('span', { class: 'gmeta' }, peopleText(g) + (g.cpu ? '　CPUあり' : ''))))),
+    ...GROUPS.flatMap(([title, ids]) => [
+      h('h2', null, title),
+      h('div', { class: 'gtiles' }, ids.map(id => GAMES[id]).filter(Boolean).map(g => h('button', { class: 'gtile', onclick: () => openGame(g) },
+        artBox(g, 54), h('span', { class: 'gname' }, g.name), h('span', { class: 'gmeta' }, peopleText(g) + (g.cpu ? '　CPUあり' : ''))))),
+    ]),
   );
   if (C.cloud.ready) {
     onLeave(C.watchInvites(list => {
@@ -120,7 +135,7 @@ let local = null; // { gameId, options, players, driver }
 function defaultLocalPlayers(g) {
   const me = C.cloud.profile || C.localProfile();
   if (!g.cpu) return [...Array(g.minPlayers)].map((_, i) => ({ name: i ? `プレイヤー${i + 1}` : me.name || 'プレイヤー1', icon: i ? C.ICONS[(i * 3 + 1) % C.ICONS.length] : me.icon, cpu: false }));
-  const n = { memory: 2, speed: 2, highlow: 2, blackjack: 2, oldmaid: 3, doubt: 3 }[g.id] || 4;
+  const n = { memory: 2, speed: 2, highlow: 2, blackjack: 2, oldmaid: 3, doubt: 3, koikoi: 2, bakappana: 3, chess: 2, go: 2 }[g.id] || 4;
   return [{ name: me.name || 'あなた', icon: me.icon, cpu: false },
     ...[...Array(n - 1)].map((_, i) => ({ name: `CPU${i + 1}`, icon: 'cpu', cpu: true, level: 'normal' }))];
 }
@@ -155,7 +170,7 @@ function localSetup(gameId) {
     $main.replaceChildren(
       h('div', { class: 'tabs' }, GAME_LIST.map(x => h('a', { class: 'tab' + (x.id === g.id ? ' on' : ''), href: '#/local/' + x.id }, gameArt(x.id, 24), x.name))),
       h('h1', { class: 'on-sky' }, g.name),
-      h('p', { class: 'lead', style: { color: '#fff' } }, g.desc),
+      h('p', { class: 'lead' }, g.desc),
       h('div', { class: 'grid2' },
         h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, 'ルール'),
           optionEditor(g, local.options, (k, v) => { local.options[k] = v; fixOptions(g, local.options); draw(); })),
@@ -527,7 +542,7 @@ async function rankPage(gameId) {
   const g = GAMES[gameId] || GAMES.memory;
   const body = h('div', { class: 'card-box' }, h('p', { class: 'muted' }, '読み込み中…'));
   $main.replaceChildren(h('h1', { class: 'on-sky' }, 'ランキング'),
-    h('p', { class: 'lead', style: { color: '#fff' } }, '登録している人の、オンライン対戦（人が2人以上）での1位の回数です。CPUだけとの対戦や、この端末での対戦は数えません。'),
+    h('p', { class: 'lead' }, '登録している人の、オンライン対戦（人が2人以上）での1位の回数です。CPUだけとの対戦や、この端末での対戦は数えません。'),
     h('div', { class: 'tabs' }, GAME_LIST.map(x => h('a', { class: 'tab' + (x.id === g.id ? ' on' : ''), href: '#/rank/' + x.id }, gameArt(x.id, 24), x.name))),
     body);
   if (!C.configured()) { body.replaceChildren(h('div', { class: 'notice' }, 'ランキングはFirebaseの設定後に使えます。')); return; }

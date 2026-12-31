@@ -8,9 +8,13 @@ import speed from './speed.js';
 import blackjack from './blackjack.js';
 import highlow from './highlow.js';
 import naruki from './naruki.js';
+import koikoi from './koikoi.js';
+import bakappana from './bakappana.js';
+import chess from './chess.js';
+import go from './go.js';
 
 // ゲームを増やすときは、ここに足すだけで一覧・部屋・ランキングに出ます
-export const GAME_LIST = [memory, lastcall, daifugo, oldmaid, sevens, doubt, speed, blackjack, highlow, naruki];
+export const GAME_LIST = [memory, lastcall, daifugo, oldmaid, sevens, doubt, speed, blackjack, highlow, koikoi, bakappana, chess, go, naruki];
 export const GAMES = Object.fromEntries(GAME_LIST.map(g => [g.id, g]));
 
 export function defaultOptions(g) {

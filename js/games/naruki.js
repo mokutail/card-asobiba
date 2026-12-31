@@ -9,7 +9,7 @@ export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export default {
   id: 'naruki',
   name: 'ひとことで、なりきり！',
-  tint: '#FFD6EC',
+  tint: '#EFD3D3',
   desc: '同じひとことを、こっそり決められたシチュエーションで演じます。声と表情だけで、どの場面か当ててもらいましょう。',
   minPlayers: 3,
   maxPlayers: 8,

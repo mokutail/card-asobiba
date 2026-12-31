@@ -23,7 +23,7 @@ function makeDeck() {
 export default {
   id: 'lastcall',
   name: 'ラストコール！',
-  tint: '#FFC2D4',
+  tint: '#EFC4BB',
   desc: '場のカードと同じ色か同じ数字を出していきます。残り1枚になるときは「ラストコール！」を忘れずに。',
   minPlayers: 2,
   maxPlayers: 6,

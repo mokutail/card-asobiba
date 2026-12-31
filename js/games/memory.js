@@ -8,7 +8,7 @@ const MEMORY_RATE = { easy: 0.3, normal: 0.65, hard: 0.95 };
 export default {
   id: 'memory',
   name: '神経衰弱',
-  tint: '#FFE27A',
+  tint: '#F1DDA6',
   desc: '2枚めくって同じならペア。「ダブル」は数字と絵柄の両方がそろわないとペアになりません。',
   minPlayers: 1,
   maxPlayers: 4,
