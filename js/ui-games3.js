@@ -67,7 +67,7 @@ function myHanaArea(wrap, v, ctx, me, { canPlay }) {
 
 // ================= こいこい =================
 export function koikoi(v, ctx) {
-  const me = ctx.seat >= 0 ? ctx.seat : v.turn;
+  const me = ctx.seat >= 0 ? ctx.seat : ctx.local ? v.turn : -1; // 観戦のときは2人とも相手側に並べる
   const c2 = { ...ctx, seat: me };
   const { wrap } = hanaTable(v, c2, { seats: [0, 1] });
   const myTurn = v.turn === me && canAct(ctx, me);

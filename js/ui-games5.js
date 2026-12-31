@@ -170,15 +170,32 @@ export function sevenbridge(v, ctx) {
 // ================= ソリティア =================
 let solSel = null; // { t:'waste' } / { t:'tab', i, k } / { t:'found', i }
 export function solitaire(v, ctx) {
+  // 観戦のときは、全員の盤を小さく並べる
+  if (ctx.seat < 0 && !ctx.local) {
+    const wrap = h('div', null, status('観戦中：みんなの盤'));
+    v.boards.forEach((b, i) => wrap.append(h('div', { class: 'sol-watch' }, h('div', { class: 'sol-watch-name' }, pWho(v.players[i]), badge(b.done ? 'クリア！' : b.gaveUp ? '終了' : `${SOL.foundCount(b)}/52`)), solBoard(v, ctx, i, b, false))));
+    return wrap;
+  }
   const wrap = h('div', null);
   const me = ctx.seat >= 0 ? ctx.seat : 0;
   const b = v.boards[me];
   if (!b || typeof b.found === 'number') { wrap.append(status('ほかの人のゲームを見ています')); return wrap; }
   const playing = v.phase === 'play' && !b.done && !b.gaveUp && controls(ctx, me);
+  let msg;
+  if (b.done) msg = 'クリア！おめでとうございます';
+  else if (v.phase === 'over') msg = v.players.length > 1 ? `${nameOf(v, v.result.indexOf(1))}さんの勝ち` : 'ゲーム終了';
+  else if (b.gaveUp) msg = 'ほかの人が終わるのを待っています';
+  else msg = solSel ? '置きたい場所を押してください（同じカードをもう一度押すと右上へ）' : 'カードを押して選び、置きたい場所を押します';
+  wrap.append(status(msg, playing), solBoard(v, ctx, me, b, playing));
+  wrap.append(note(`右上に積んだ枚数 ${SOL.foundCount(b)}/52　手数 ${b.moves}`));
+  if (playing) wrap.append(row(btn('ここでやめる', () => ctx.send({ t: 'giveup' }, me))));
+  return wrap;
+}
+function solBoard(v, ctx, me, b, playing) {
   const send = a => ctx.send(a, me);
   const moveTo = to => { const from = solSel; solSel = null; send({ t: 'move', from, to }); };
   const tryFound = from => { solSel = null; send({ t: 'move', from, to: { t: 'found' } }); };
-  const isSel = (t, i, k) => solSel && solSel.t === t && (solSel.i === i || t === 'waste') && (t !== 'tab' || k >= solSel.k);
+  const isSel = (t, i, k) => playing && solSel && solSel.t === t && (solSel.i === i || t === 'waste') && (t !== 'tab' || k >= solSel.k);
   const top = h('div', { class: 'sol-top' });
   top.append(h('div', { class: 'sol-pile' }, b.stockCount ? cardEl(null, { onclick: playing ? () => { solSel = null; send({ t: 'draw' }); } : null, cls: 'can' }) : h('div', { class: 'pk-slot click', onclick: playing ? () => { solSel = null; send({ t: 'draw' }); } : null }, '↺')));
   const w = b.waste;
@@ -211,15 +228,7 @@ export function solitaire(v, ctx) {
     if (!p.down && !p.up.length) col.append(h('div', { class: 'pk-slot' }, 'K'));
     tab.append(col);
   });
-  let msg;
-  if (b.done) msg = 'クリア！おめでとうございます';
-  else if (v.phase === 'over') msg = v.players.length > 1 ? `${nameOf(v, v.result.indexOf(1))}さんの勝ち` : 'ゲーム終了';
-  else if (b.gaveUp) msg = 'ほかの人が終わるのを待っています';
-  else msg = solSel ? '置きたい場所を押してください（同じカードをもう一度押すと右上へ）' : 'カードを押して選び、置きたい場所を押します';
-  wrap.append(status(msg, playing), h('div', { class: 'sol' }, top, tab));
-  wrap.append(note(`右上に積んだ枚数 ${SOL.foundCount(b)}/52　手数 ${b.moves}`));
-  if (playing) wrap.append(row(btn('ここでやめる', () => send({ t: 'giveup' }))));
-  return wrap;
+  return h('div', { class: 'sol' }, top, tab);
 }
 
 // ================= おいちょかぶ =================

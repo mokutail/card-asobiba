@@ -280,6 +280,8 @@ export async function createRoom(gameId) {
   throw new Error('部屋を作れませんでした');
 }
 
+export const MAX_SEATS = 24; // 参加者と観戦の人の合計
+
 export async function joinRoom(code) {
   code = code.trim().toUpperCase();
   const room = await val(`rooms/${code}`);
@@ -291,14 +293,14 @@ export async function joinRoom(code) {
     await D.update(r(`rooms/${code}/seats/${mine[0]}`), { name: cloud.profile.name, icon: cloud.profile.icon });
     return code;
   }
-  if (room.state === 'playing') {
-    // ゲーム中でも、参加者として登録されていれば戻れる
-    if ((room.players || []).some(p => p.uid === uid)) return code;
-    throw new Error('この部屋はゲーム中です。終わるまで待ってください');
-  }
-  for (let i = 0; i < 8; i++) {
+  if (room.state !== 'lobby' && (room.players || []).some(p => p.uid === uid)) return code; // ゲーム中でも、参加者なら戻れる
+  // ゲーム中に来た人や、人数がいっぱいのときは観戦で入る
+  const players = Object.values(seats).filter(x => !x.watch).length;
+  const max = GAMES[room.game]?.maxPlayers || 8;
+  const watch = room.state !== 'lobby' || players >= max;
+  for (let i = 0; i < MAX_SEATS; i++) {
     if (seats['s' + i]) continue;
-    const res = await D.runTransaction(r(`rooms/${code}/seats/s${i}`), cur => (cur ? undefined : me()));
+    const res = await D.runTransaction(r(`rooms/${code}/seats/s${i}`), cur => (cur ? undefined : { ...me(), watch }));
     if (res.committed) return code;
   }
   throw new Error('満員です');
@@ -318,7 +320,8 @@ export async function leaveRoom(code, room) {
     await D.update(r(`rooms/${code}`), upd);
     return;
   }
-  if (mine && room.state !== 'playing') await D.remove(r(`rooms/${code}/seats/${mine[0]}`));
+  const playing = room.state === 'playing' && (room.players || []).some(p => p.uid === uid);
+  if (mine && !playing) await D.remove(r(`rooms/${code}/seats/${mine[0]}`));
 }
 
 export function watchRoom(code, cb) {
@@ -335,6 +338,7 @@ export function watchMyView(code, seat, cb) {
 
 export const setRoom = (code, patch) => D.update(r(`rooms/${code}`), patch);
 export const setSeat = (code, key, seat) => D.set(r(`rooms/${code}/seats/${key}`), seat);
+export const setWatch = (code, key, watch) => D.update(r(`rooms/${code}/seats/${key}`), { watch });
 
 export async function sendAction(code, action) {
   await D.push(r(`roomActions/${code}`), { uid: cloud.user.uid, a: action, at: Date.now() });
@@ -351,7 +355,7 @@ export class HostRunner {
 
   async start() {
     const g = GAMES[this.room.game];
-    const seats = Object.entries(this.room.seats || {}).sort((a, b) => +a[0].slice(1) - +b[0].slice(1)).map(([, s]) => s);
+    const seats = Object.entries(this.room.seats || {}).sort((a, b) => +a[0].slice(1) - +b[0].slice(1)).map(([, s]) => s).filter(s => !s.watch);
     const players = seats.map(s => (s.cpu
       ? { uid: 'cpu', name: s.name, icon: s.icon, cpu: true, level: s.level }
       : { uid: s.uid, name: s.name, icon: s.icon, reg: !!s.reg }));

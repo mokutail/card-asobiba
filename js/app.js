@@ -326,10 +326,11 @@ async function roomPage(code) {
 
   async function startGame() {
     const g = GAMES[room.game];
-    const n = Object.keys(room.seats || {}).length;
-    if (!g.cpu && Object.values(room.seats || {}).some(st => st.cpu)) return toast(`${g.name}はCPUと遊べません。CPUを外してください`);
+    const playing = Object.values(room.seats || {}).filter(st => !st.watch);
+    const n = playing.length;
+    if (!g.cpu && playing.some(st => st.cpu)) return toast(`${g.name}はCPUと遊べません。CPUを外してください`);
     if (n < g.minPlayers) return toast(`${g.name}は${g.minPlayers}人から遊べます`);
-    if (n > g.maxPlayers) return toast(`${g.name}は${g.maxPlayers}人までです`);
+    if (n > g.maxPlayers) return toast(`${g.name}は${g.maxPlayers}人までです。だれかを「観戦にする」にしてください`);
     runner?.stop();
     runner = new C.HostRunner(code, room);
     await runner.start();
@@ -352,7 +353,11 @@ async function roomPage(code) {
     });
     const online = room.online || {};
     const missing = (room.players || []).filter(p => !p.cpu && !online[p.uid]);
-    box.replaceChildren(...clean(table,
+    const watchers = Object.values(room.seats || {}).filter(st => st.watch);
+    box.replaceChildren(...clean(
+      seat < 0 ? h('p', { class: 'watch-banner' }, '観戦中です。手札などかくれている情報は見えません。') : null,
+      table,
+      watchers.length ? h('p', { class: 'muted', style: { textAlign: 'center' } }, `観戦している人：${watchers.map(w => w.name).join('、')}`) : null,
       missing.length ? h('p', { class: 'muted', style: { textAlign: 'center' } }, `接続が切れている人：${missing.map(p => p.name).join('、')}（同じURLを開けば戻れます）`) : null,
       g.note ? h('p', { class: 'muted', style: { textAlign: 'center' } }, g.note) : null,
       h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '12px' } },
@@ -386,10 +391,30 @@ async function roomPage(code) {
     const url = location.origin + location.pathname + '#/room/' + code;
     const seats = room.seats || {};
     const online = room.online || {};
-    const keys = [...Array(g.maxPlayers)].map((_, i) => 's' + i);
-    const extra = Object.keys(seats).filter(k => !keys.includes(k));
+    const ordered = Object.entries(seats).sort((a, b) => +a[0].slice(1) - +b[0].slice(1));
+    const players = ordered.filter(([, st]) => !st.watch);
+    const watchers = ordered.filter(([, st]) => st.watch);
+    const freeKey = () => [...Array(C.MAX_SEATS)].map((_, i) => 's' + i).find(k => !seats[k]);
+    const full = players.length >= g.maxPlayers;
+    const personRow = ([k, st]) => {
+      const mineOrHost = st.uid === uid || isHost;
+      return h('div', { class: 'seat' + (st.watch ? ' watching' : '') }, av(st.icon, 38),
+        h('div', { class: 'grow' }, h('div', { class: 'nm' }, st.name),
+          h('div', { class: 'muted', style: { fontSize: '12px' } },
+            st.cpu ? 'CPU' : [h('span', { class: 'dot' + (online[st.uid] ? ' on' : '') }), ' ', st.uid === room.host ? 'ホスト' : st.watch ? '観戦' : '参加者', st.reg ? '・登録済み' : '・ゲスト', st.uid === uid ? '（あなた）' : ''])),
+        h('div', { class: 'seat-btns' }, !st.cpu && mineOrHost ? (st.watch
+          ? h('button', { class: 'btn small', disabled: full, title: full ? '席がいっぱいです' : '', onclick: () => C.setWatch(code, k, false) }, '参加する')
+          : h('button', { class: 'btn small', onclick: () => C.setWatch(code, k, true) }, '観戦にする')) : null,
+        isHost && st.uid !== uid ? h('button', { class: 'btn small', title: st.cpu ? 'CPUを外す' : '退出させる', onclick: () => C.setSeat(code, k, null) }, '外す') : null));
+    };
+    const emptyRow = () => h('div', { class: 'seat empty' }, '空き席',
+      isHost && g.cpu ? h('select', { class: 'text', style: { marginLeft: 'auto', padding: '4px 6px', fontSize: '13px' }, onchange: e => {
+        const lv = e.target.value; if (!lv) return;
+        const k = freeKey(); if (!k) return toast('これ以上入れません');
+        C.setSeat(code, k, { cpu: true, level: lv, name: `CPU（${{ easy: 'よわい', normal: 'ふつう', hard: 'つよい' }[lv]}）`, icon: 'cpu', uid: 'cpu' });
+      } }, h('option', { value: '' }, 'CPUを入れる'), h('option', { value: 'easy' }, 'よわい'), h('option', { value: 'normal' }, 'ふつう'), h('option', { value: 'hard' }, 'つよい')) : null);
     const friendsBox = h('div');
-    box.replaceChildren(
+    box.replaceChildren(...clean(
       h('div', { class: 'grid2' },
         h('div', { class: 'card-box' },
           h('div', { class: 'muted' }, '部屋コード'),
@@ -416,29 +441,18 @@ async function roomPage(code) {
             C.setRoom(code, Object.fromEntries(Object.entries({ [k]: val, ...fixed }).map(([kk, vv]) => [`options/${kk}`, vv])));
           }, !isHost),
           g.note ? h('p', { class: 'muted' }, g.note) : null)),
-      h('h2', { class: 'on-sky' }, `参加者　${Object.keys(seats).length}／${g.maxPlayers}人`),
-      h('div', { class: 'seats' }, [...keys, ...extra].map(k => {
-        const s = seats[k];
-        if (!s) {
-          return h('div', { class: 'seat empty' }, '空き席',
-            isHost && g.cpu ? h('select', { class: 'text', style: { marginLeft: 'auto', padding: '4px 6px', fontSize: '13px' }, onchange: e => {
-              const lv = e.target.value; if (!lv) return;
-              C.setSeat(code, k, { cpu: true, level: lv, name: `CPU（${{ easy: 'よわい', normal: 'ふつう', hard: 'つよい' }[lv]}）`, icon: 'cpu', uid: 'cpu' });
-            } }, h('option', { value: '' }, 'CPUを入れる'), h('option', { value: 'easy' }, 'よわい'), h('option', { value: 'normal' }, 'ふつう'), h('option', { value: 'hard' }, 'つよい')) : null);
-        }
-        return h('div', { class: 'seat' }, av(s.icon, 38),
-          h('div', { class: 'grow' }, h('div', { class: 'nm' }, s.name),
-            h('div', { class: 'muted', style: { fontSize: '12px' } },
-              s.cpu ? 'CPU' : [h('span', { class: 'dot' + (online[s.uid] ? ' on' : '') }), ' ', s.uid === room.host ? 'ホスト' : '参加者', s.reg ? '・登録済み' : '・ゲスト', s.uid === uid ? '（あなた）' : ''])),
-          isHost && s.uid !== uid ? h('button', { class: 'btn small', title: s.cpu ? 'CPUを外す' : '退出させる', onclick: () => C.setSeat(code, k, null) }, '外す') : null);
-      })),
+      h('h2', { class: 'on-sky' }, `参加者　${players.length}／${g.maxPlayers}人`),
+      players.length > g.maxPlayers ? h('p', { class: 'notice' }, `${g.name}は${g.maxPlayers}人までです。だれかを「観戦にする」にしてください。`) : null,
+      h('div', { class: 'seats' }, players.map(personRow), [...Array(Math.max(0, g.maxPlayers - players.length))].map(emptyRow)),
+      h('h2', { class: 'on-sky' }, `観戦　${watchers.length}人`),
+      watchers.length ? h('div', { class: 'seats' }, watchers.map(personRow)) : h('p', { class: 'muted' }, '観戦する人はここに出ます。席がいっぱいのときに入った人や、ゲーム中に来た人も観戦になります。'),
       h('div', { style: { textAlign: 'center', marginTop: '22px' } },
         isHost
           ? h('button', { class: 'btn primary', style: { minWidth: '220px' }, onclick: startGame }, 'はじめる')
           : h('p', { class: 'muted' }, 'ホストがはじめるのを待っています…'),
         h('div', { style: { marginTop: '10px' } }, h('button', { class: 'btn small', onclick: leave }, '部屋を出る'))),
       friendsBox,
-    );
+    ));
     if (C.isRegistered()) {
       const off = C.watchFriends(list => {
         friendsBox.replaceChildren(h('h2', { class: 'on-sky' }, 'フレンドを招待'), list.length

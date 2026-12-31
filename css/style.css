@@ -451,3 +451,13 @@ footer { text-align: center; color: var(--sub); font-size: 12px; padding: 26px; 
 .bz-seat { display: flex; align-items: center; gap: 6px; background: rgba(0,0,0,.15); padding: 6px 12px; border-radius: 999px; border: 1.5px solid transparent; }
 .bz-seat.turn { border-color: var(--mustard); }
 .bz-seat b { color: #FBE3A6; }
+.watch-banner { text-align: center; background: var(--paper, #fff); color: var(--navy); border: var(--line); border-radius: 999px; padding: 6px 14px; width: fit-content; margin: 0 auto 10px; font-weight: 700; font-size: 13px; }
+.seat.watching { opacity: .85; border-style: dashed; }
+.sol-watch { background: rgba(0,0,0,.12); border-radius: 14px; padding: 8px 10px 12px; margin: 10px 0; }
+.sol-watch-name { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-weight: 700; }
+.sol-watch .sol { max-width: 420px; }
+.sol-watch .sol-tab { min-height: 0; }
+.seat { flex-wrap: wrap; }
+.seat .grow { min-width: 0; }
+.seat-btns { display: flex; gap: 6px; width: 100%; justify-content: flex-end; }
+.seat-btns:empty { display: none; }

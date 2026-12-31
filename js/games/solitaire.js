@@ -91,7 +91,7 @@ export default {
   auto: () => null,
   view(s, seat) {
     const v = clone(s);
-    v.boards = s.boards.map((b, i) => (i === seat || s.phase === 'over' ? { ...clone(b), stockCount: b.stock.length, stock: undefined, tab: b.tab.map(p => ({ down: p.down.length, up: p.up })) } : { found: foundCount(b), done: b.done, gaveUp: b.gaveUp, moves: b.moves }));
+    v.boards = s.boards.map((b, i) => (i === seat || seat < 0 || s.phase === 'over' ? { ...clone(b), stockCount: b.stock.length, stock: undefined, tab: b.tab.map(p => ({ down: p.down.length, up: p.up })) } : { found: foundCount(b), done: b.done, gaveUp: b.gaveUp, moves: b.moves }));
     return v;
   },
   turnSeat: () => -1,
