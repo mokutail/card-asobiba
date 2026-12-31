@@ -8,7 +8,7 @@ const SPEED = { easy: 1900, normal: 1150, hard: 700 };
 export default {
   id: 'speed',
   name: 'スピード',
-  icon: '⚡',
+  tint: '#FFF3A6',
   desc: '2人で同時にカードを出し合う早い者勝ちのゲーム。場の山と数字がとなりのカードを、どんどん出していきます。',
   minPlayers: 2,
   maxPlayers: 2,

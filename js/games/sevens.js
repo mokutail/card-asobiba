@@ -4,7 +4,7 @@ import { makeDeck, shuffle, suitOf, rankOf, SUITS, clone } from './cards.js';
 export default {
   id: 'sevens',
   name: '七並べ',
-  icon: '7️⃣',
+  tint: '#FFD3C0',
   desc: '7を中心に、となりの数字を順番に出していきます。出せないときはパス。パスを使い切ると脱落です。',
   minPlayers: 2,
   maxPlayers: 6,

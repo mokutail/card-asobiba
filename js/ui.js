@@ -1,5 +1,9 @@
 // 画面づくりの小さな道具
 import { SUIT_MARK, RANK_LABEL, rankOf, suitOf, isRed } from './games/cards.js';
+import { avatar } from './art.js';
+export const av = (icon, size = 28) => avatar(icon, size);
+// 名前の前にアバターを付けた小さな部品
+export const who = (p, size = 22) => h('span', { class: 'who' }, avatar(p?.icon, size), p?.name ?? '');
 
 export function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -27,7 +31,7 @@ export function cardEl(c, opt = {}) {
   if (opt.onclick) cls.push('click');
   if (opt.cls) cls.push(opt.cls);
   const el = h('div', { class: cls.join(' '), onclick: opt.onclick, title: opt.title, style: opt.style });
-  if (c === 'JK') el.append(h('div', { class: 'jk' }, '🃏', h('br'), 'JOKER'));
+  if (c === 'JK') el.append(h('div', { class: 'jk' }, 'JO', h('br'), 'KER'));
   else if (c && opt.cls?.includes('tiny')) {
     el.append(h('div', { class: 'tn' }, RANK_LABEL[rankOf(c)], h('br'), SUIT_MARK[suitOf(c)]));
   } else if (c) {

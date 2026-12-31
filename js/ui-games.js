@@ -1,5 +1,6 @@
 // 各ゲームの盤面の描き方
-import { h, cardEl, sound } from './ui.js';
+import { h, cardEl, sound, av, who } from './ui.js';
+import { icon } from './art.js';
 import { sortHand, cardLabel } from './games/cards.js';
 import { LETTERS } from './games/naruki.js';
 import { GAMES } from './games/index.js';
@@ -24,13 +25,13 @@ export function renderTable(root, gameId, v, ctx) {
 
 function playersBar(g, v, ctx, turn) {
   return h('div', { class: 'players' }, v.players.map((p, i) => {
-    let sc = g.scoreText(v, i);
-    if (v.game === 'naruki' && v.phase === 'act' && v.guesses && i in v.guesses) sc += ' ✓';
-    if (v.game === 'naruki' && v.phase === 'act' && i === v.actor) sc += ' 🎭';
+    let sc = g.scoreText(v, i).replace(' ✓', '');
+    const mark = (v.game === 'naruki' && v.phase === 'act' && v.guesses && i in v.guesses) || (v.game === 'highlow' && v.phase === 'guess' && v.guesses && i in v.guesses)
+      ? icon('check', 16) : (v.game === 'naruki' && v.phase === 'act' && i === v.actor) ? icon('mask', 18) : null;
     const done = (v.ranks && v.ranks[i] && v.phase !== 'over');
     return h('div', { class: `pl${i === turn ? ' turn' : ''}${i === ctx.seat && !ctx.local ? ' me' : ''}${done ? ' done' : ''}` },
-      h('span', { class: 'ic' }, p.icon || '🙂'), h('span', { class: 'nm' }, p.name),
-      p.cpu ? h('span', { class: 'sc' }, 'CPU') : null, h('span', { class: 'sc' }, sc));
+      av(p.cpu ? 'cpu' : p.icon, 26), h('span', { class: 'nm' }, p.name),
+      h('span', { class: 'sc' }, sc), mark);
   }));
 }
 
@@ -61,7 +62,7 @@ function memory(v, ctx, turn) {
   else if (myTurn) msg = ctx.local && v.players.filter(p => !p.cpu).length > 1 ? `${nameOf(v, turn)}さんの番です。カードをめくってください` : 'あなたの番です。カードを2枚めくってください';
   else msg = `${nameOf(v, turn)}さんの番です`;
   wrap.append(statusLine(msg, myTurn), board);
-  if (v.mode === 'double') wrap.append(h('div', { class: 'muted', style: { color: '#cfe5da', textAlign: 'center', marginTop: '10px' } }, 'ダブル：数字と絵柄の両方が同じカードだけがペアです'));
+  if (v.mode === 'double') wrap.append(h('div', { class: 'note-felt' }, 'ダブル：数字と絵柄の両方が同じカードだけがペアです'));
   if (v.last?.pair && prev && prev.scores?.[v.last.seat] !== v.scores[v.last.seat]) {
     wrap.append(flash(`${nameOf(v, v.last.seat)}さん ペア！`));
   }
@@ -75,7 +76,7 @@ function oldmaid(v, ctx, turn) {
   const others = v.players.map((p, i) => i).filter(i => i !== ctx.seat);
   wrap.append(h('div', { class: 'opp' }, others.map(i => h('div', { style: { textAlign: 'center' } },
     h('div', { class: 'mini' }, [...Array(Math.min(v.counts[i], 12))].map(() => cardEl(null))),
-    h('div', { style: { fontSize: '12px', marginTop: '4px', opacity: .85 } }, `${v.players[i].icon} ${v.players[i].name}`)))));
+    h('div', { class: 'opp-name' }, who(v.players[i], 20))))));
 
   let msg;
   if (v.phase === 'over') msg = `${nameOf(v, v.loser)}さんがジョーカーを持っていました`;
@@ -92,7 +93,7 @@ function oldmaid(v, ctx, turn) {
     let t = `${nameOf(v, L.seat)}さんが${nameOf(v, L.from)}さんから1枚引きました`;
     if (L.card && (L.seat === ctx.seat || L.from === ctx.seat || L.pair)) t += `（${cardLabel(L.card)}）`;
     if (L.pair) t += ` → ${cardLabel(L.pair[0])}と${cardLabel(L.pair[1])}をペアで捨てた`;
-    wrap.append(h('div', { class: 'muted', style: { color: '#d6eae0', textAlign: 'center' } }, t));
+    wrap.append(h('div', { class: 'note-felt' }, t));
     if (prev && prev.last?.id !== L.id) {
       if (L.seat === ctx.seat && L.card) wrap.append(flash(L.pair ? `${cardLabel(L.card)} を引いてペア！` : `${cardLabel(L.card)} を引いた`));
       else if (L.from === ctx.seat && L.card) wrap.append(flash(`${cardLabel(L.card)} を取られた`));
@@ -100,7 +101,7 @@ function oldmaid(v, ctx, turn) {
   }
   const mine = v.hands[ctx.seat];
   if (mine) {
-    wrap.append(h('div', { class: 'muted', style: { color: '#fff', textAlign: 'center', marginTop: '14px' } }, `あなたの手札（${mine.length}枚）`));
+    wrap.append(h('div', { class: 'note-felt', style: { marginTop: '14px' } }, `あなたの手札　${mine.length}枚`));
     wrap.append(h('div', { class: 'hand' }, sortHand(mine).map(c => cardEl(c))));
   }
   return wrap;
@@ -121,7 +122,7 @@ function sevens(v, ctx, turn) {
   wrap.append(statusLine(msg, myTurn), rows);
   if (L) {
     const t = L.t === 'play' ? `${nameOf(v, L.seat)}さんが ${cardLabel(L.c)} を出しました` : L.t === 'pass' ? `${nameOf(v, L.seat)}さんがパスしました` : `${nameOf(v, L.seat)}さんはパスを使い切って脱落しました`;
-    wrap.append(h('div', { class: 'muted', style: { color: '#d6eae0', textAlign: 'center', marginTop: '8px' } }, t));
+    wrap.append(h('div', { class: 'note-felt' }, t));
   }
   const mine = v.hands[ctx.seat];
   if (mine && !v.out[ctx.seat]) {
@@ -146,7 +147,7 @@ let nk = { key: '', step: 'cover', gi: 0 }; // 1台モードの進み具合
 function naruki(v, ctx) {
   const wrap = h('div', null);
   const P = v.prompt;
-  wrap.append(h('div', { class: 'muted', style: { color: '#cfe5da', textAlign: 'center' } }, `お題 ${v.round + 1 > v.rounds ? v.rounds : v.round + 1} / ${v.rounds}　セリフ`),
+  wrap.append(h('div', { class: 'note-felt' }, `お題 ${v.round + 1 > v.rounds ? v.rounds : v.round + 1} / ${v.rounds}　セリフ`),
     h('div', { class: 'prompt-word' }, `「${P.word}」`));
   if (v.phase === 'over') {
     wrap.append(statusLine('ゲーム終了'), sitList(P, {}));
@@ -165,11 +166,11 @@ function sitList(P, { mine = -1, ans = -1, pickable = false, picked = -1, onPick
 function revealBox(v, ctx) {
   const actor = v.actor;
   const ans = v.letters[actor];
-  const lines = Object.entries(v.guesses).map(([s, g]) => `${nameOf(v, +s)}：${LETTERS[g]}${g === ans ? ' ⭕' : ' ❌'}`);
+  const lines = Object.entries(v.guesses).map(([s, g]) => `${nameOf(v, +s)}：${LETTERS[g]}${g === ans ? '（当たり）' : '（はずれ）'}`);
   return h('div', { class: 'secret' },
     h('div', null, `${nameOf(v, actor)}さんの答えは`),
     h('div', { class: 'big' }, `${LETTERS[ans]}　${v.prompt.sits[ans]}`),
-    h('div', { class: 'muted', style: { color: '#fff', marginTop: '6px' } }, lines.join('　')),
+    h('div', { class: 'muted', style: { marginTop: '6px' } }, lines.join('　')),
     h('button', { class: 'btn primary', style: { marginTop: '12px' }, onclick: () => ctx.send({ t: 'next' }) }, '次へ'));
 }
 
@@ -190,7 +191,7 @@ function narukiOnline(wrap, v, ctx) {
     const picked = v.guesses[me] ?? -1;
     wrap.append(statusLine(`${nameOf(v, actor)}さんの演技はどれ？${picked >= 0 ? '（選び直せます）' : ''}`, true));
     wrap.append(sitList(v.prompt, { pickable: true, picked, onPick: g => ctx.send({ t: 'guess', g }) }));
-    wrap.append(h('div', { class: 'muted', style: { color: '#cfe5da', textAlign: 'center', marginTop: '10px' } },
+    wrap.append(h('div', { class: 'note-felt', style: { marginTop: '10px' } },
       `あなたのシチュエーション（自分の番まで内緒）：${LETTERS[myL]}　${v.prompt.sits[myL]}`));
   }
   return wrap;
@@ -210,7 +211,7 @@ function narukiLocal(wrap, v, ctx) {
   }
   if (nk.step === 'cover') {
     wrap.append(h('div', { class: 'secret' },
-      h('div', null, `次は ${v.players[actor].icon} ${nameOf(v, actor)}さんが演じます`),
+      h('div', { class: 'row', style: { justifyContent: 'center' } }, '次は', who(v.players[actor], 24), 'さんが演じます'),
       h('div', { class: 'muted', style: { color: '#fff' } }, `${nameOf(v, actor)}さんだけが画面を見てください`),
       h('button', { class: 'btn primary', style: { marginTop: '10px' }, onclick: () => { nk.step = 'secret'; ctx.rerender(); } }, '見る')));
     wrap.append(sitList(v.prompt, {}));
@@ -227,7 +228,7 @@ function narukiLocal(wrap, v, ctx) {
   } else if (nk.step === 'gcover') {
     const gs = guessers[nk.gi];
     wrap.append(h('div', { class: 'secret' },
-      h('div', null, `${v.players[gs].icon} ${nameOf(v, gs)}さんの回答です`),
+      h('div', { class: 'row', style: { justifyContent: 'center' } }, who(v.players[gs], 24), 'さんの回答です'),
       h('div', { class: 'muted', style: { color: '#fff' } }, 'ほかの人は見ないでください'),
       h('button', { class: 'btn primary', style: { marginTop: '10px' }, onclick: () => { nk.step = 'guess'; ctx.rerender(); } }, '回答する')));
   } else if (nk.step === 'guess') {

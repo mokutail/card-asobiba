@@ -7,7 +7,7 @@ const PTS = { hi: 1, lo: 1, same: 4 };
 export default {
   id: 'highlow',
   name: 'ハイ＆ロー',
-  icon: '🔼',
+  tint: '#D9FFC9',
   desc: '次にめくるカードが、今のカードより大きいか小さいかを当てます。みんな同時に予想して、当たった数を競います（A=1、K=13）。',
   minPlayers: 1,
   maxPlayers: 8,

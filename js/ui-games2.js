@@ -1,5 +1,6 @@
 // 追加ゲームの盤面（ラストコール・大富豪・ダウト・スピード・ブラックジャック・ハイ＆ロー）
-import { h, cardEl, modal } from './ui.js';
+import { h, cardEl, modal, av, who as whoEl } from './ui.js';
+import { icon } from './art.js';
 import { sortHand, cardLabel, rankOf, RANK_LABEL } from './games/cards.js';
 import { COLORS, COLOR_NAME } from './games/lastcall.js';
 import { titleOf } from './games/daifugo.js';
@@ -8,12 +9,12 @@ import { GUESS } from './games/highlow.js';
 
 const nameOf = (v, i) => v.players[i]?.name ?? '';
 const status = (text, mine) => h('div', { class: 'status' + (mine ? ' mine' : '') }, text);
-const note = text => h('div', { class: 'muted', style: { color: '#d6eae0', textAlign: 'center', marginTop: '6px' } }, text);
+const note = text => h('div', { class: 'note-felt' }, text);
 const flash = text => h('div', { class: 'flash' }, text);
 const btn = (label, onclick, cls = '', disabled = false) => h('button', { class: 'btn small ' + cls, onclick, disabled }, label);
 const miniBacks = (n, max = 10) => h('div', { class: 'mini' }, [...Array(Math.min(n, max))].map(() => cardEl(null)));
 // 1台モードで人が複数いるとき、操作する人の名前を添える
-const who = (v, ctx, i) => (ctx.local && (ctx.humans || []).length > 1 ? `${v.players[i].icon}${nameOf(v, i)}：` : '');
+const who = (v, ctx, i) => (ctx.local && (ctx.humans || []).length > 1 ? `${nameOf(v, i)}：` : '');
 
 let seen = {}; // 直前に見たイベント番号（フラッシュ表示用）
 const fresh = (key, id) => { if (id == null || seen[key] === id) return false; seen[key] = id; return true; };
@@ -36,7 +37,7 @@ export function lastcall(v, ctx, turn) {
   const others = v.players.map((_, i) => i).filter(i => i !== me);
   wrap.append(h('div', { class: 'opp' }, others.map(i => h('div', { style: { textAlign: 'center' } },
     miniBacks(v.counts[i]),
-    h('div', { style: { fontSize: '12px', marginTop: '4px' } }, `${v.players[i].icon} ${v.players[i].name}`, v.called[i] && v.counts[i] === 1 ? h('span', { class: 'badge' }, 'ラストコール！') : null)))));
+    h('div', { class: 'opp-name' }, whoEl(v.players[i], 20), v.called[i] && v.counts[i] === 1 ? h('span', { class: 'badge' }, 'ラストコール！') : null)))));
 
   const playable = new Set(v.playable || []);
   const canDraw = myTurn && !(v.drawn && v.drawn.seat === me);
@@ -45,7 +46,7 @@ export function lastcall(v, ctx, turn) {
       h('div', { class: 'pile-label' }, canDraw ? (v.pending ? `${v.pending}枚引く` : '引く') : `山 ${v.deckCount}`)),
     h('div', { style: { textAlign: 'center' } }, lcCard(v.top, { cls: 'ring-' + v.color }),
       h('div', { class: 'pile-label' }, `いまの色：${COLOR_NAME[v.color]}`)),
-    h('div', { class: 'lc-info' }, h('div', { style: { fontSize: '26px' } }, v.dir > 0 ? '↻' : '↺'), v.pending ? h('div', { class: 'badge big' }, `+${v.pending}`) : null)));
+    h('div', { class: 'lc-info' }, h('div', { style: { fontSize: '30px', lineHeight: 1 } }, v.dir > 0 ? '↻' : '↺'), h('div', { style: { fontSize: '11px' } }, '順番'), v.pending ? h('div', { class: 'badge big' }, `+${v.pending}`) : null)));
 
   let msg;
   if (v.phase === 'over') msg = `${nameOf(v, v.winner)}さんが上がりました！`;
@@ -86,7 +87,7 @@ export function lastcall(v, ctx, turn) {
     const row = h('div', { class: 'row', style: { justifyContent: 'center', marginTop: '12px' } });
     if (myTurn && mine.length === 2 && playable.size) {
       row.append(h('button', { class: 'btn ' + (lcCallArmed ? 'green' : 'primary'), onclick: () => { lcCallArmed = !lcCallArmed; ctx.rerender?.(); } },
-        lcCallArmed ? '✓ ラストコール済み（このあと出す）' : '📣 ラストコール！'));
+        lcCallArmed ? [icon('check', 18), 'ラストコール済み（このあと出す）'] : [icon('mega', 20), 'ラストコール！']));
     }
     if (myTurn && v.drawn?.seat === me) row.append(btn('出さずにパス', () => ctx.send({ t: 'pass' })));
     wrap.append(row);
@@ -104,11 +105,11 @@ export function daifugo(v, ctx, turn) {
   const others = v.players.map((_, i) => i).filter(i => i !== me);
   wrap.append(h('div', { class: 'opp' }, others.map(i => h('div', { style: { textAlign: 'center' } },
     v.ranks[i] ? h('div', { class: 'badge' }, titleOf(v.ranks[i], n)) : miniBacks(v.counts[i]),
-    h('div', { style: { fontSize: '12px', marginTop: '4px' } }, `${v.players[i].icon} ${v.players[i].name}${v.passed.includes(i) ? '（パス）' : ''}`)))));
+    h('div', { class: 'opp-name' }, whoEl(v.players[i], 20), v.passed.includes(i) ? 'パス' : null)))));
 
   const flags = [v.rev ? '革命中' : null, v.jb ? '11バック中' : null].filter(Boolean);
   wrap.append(h('div', { class: 'field-box' },
-    v.field ? h('div', { class: 'row', style: { justifyContent: 'center', gap: '6px' } }, v.field.cards.map(c => cardEl(c))) : h('div', { class: 'muted', style: { color: '#cfe5da' } }, '場は空です'),
+    v.field ? h('div', { class: 'row', style: { justifyContent: 'center', gap: '6px' } }, v.field.cards.map(c => cardEl(c))) : h('div', { class: 'note-felt' }, '場は空です'),
     flags.length ? h('div', { class: 'badge', style: { marginTop: '8px' } }, flags.join('・') + '（強さが逆）') : null));
 
   let msg;
@@ -161,7 +162,7 @@ export function doubt(v, ctx, turn) {
   const myTurn = v.phase === 'play' && turn === me;
   const others = v.players.map((_, i) => i).filter(i => i !== me);
   wrap.append(h('div', { class: 'opp' }, others.map(i => h('div', { style: { textAlign: 'center' } },
-    miniBacks(v.counts[i], 12), h('div', { style: { fontSize: '12px', marginTop: '4px' } }, `${v.players[i].icon} ${v.players[i].name}：${v.counts[i]}枚`)))));
+    miniBacks(v.counts[i], 12), h('div', { class: 'opp-name' }, whoEl(v.players[i], 20), `${v.counts[i]}枚`)))));
 
   const num = v.claim ? v.claim.num : v.num;
   wrap.append(h('div', { class: 'lc-center' },
@@ -214,8 +215,8 @@ export function speed(v, ctx) {
       if (p !== undefined) ctx.send({ t: 'play', i, p }, seat);
     } : null, cls: clickable && v.phase === 'play' && v.tops.some(t => t && fits(c, t)) ? 'glow' : '' })
     : h('div', { class: 'slot' }))));
-  const deckInfo = seat => `${v.players[seat].icon} ${nameOf(v, seat)}　山 ${v.deckCounts[seat]}枚`;
-  wrap.append(h('div', { class: 'muted', style: { color: '#fff', textAlign: 'center' } }, deckInfo(op)), fieldRow(op, localBoth));
+  const deckInfo = seat => h('span', { class: 'opp-name' }, whoEl(v.players[seat], 22), `山 ${v.deckCounts[seat]}枚`);
+  wrap.append(h('div', { style: { textAlign: 'center' } }, deckInfo(op)), fieldRow(op, localBoth));
   wrap.append(h('div', { class: 'lc-center' }, [0, 1].map(p => h('div', { style: { textAlign: 'center' } },
     h('div', { class: 'speed-pile' }, v.tops[p] ? cardEl(v.tops[p]) : h('div', { class: 'slot' })), h('div', { class: 'pile-label' }, `${v.pileCounts[p]}枚`)))));
   if (v.phase === 'stuck') {
@@ -225,7 +226,7 @@ export function speed(v, ctx) {
         `${localBoth ? nameOf(v, i) + '：' : ''}${v.ready[i] ? '準備OK' : 'めくる'}`))));
   } else if (v.phase === 'over') wrap.append(status(`${nameOf(v, v.winner)}さんの勝ち！`, true));
   else wrap.append(status('となりの数字（KとAもつながる）を、どんどん出そう！', true));
-  wrap.append(fieldRow(me, true), h('div', { class: 'muted', style: { color: '#fff', textAlign: 'center' } }, deckInfo(me)));
+  wrap.append(fieldRow(me, true), h('div', { style: { textAlign: 'center' } }, deckInfo(me)));
   return wrap;
 }
 function fits(a, b) { const d = Math.abs(rankOf(a) - rankOf(b)); return d === 1 || d === 12; }
@@ -235,7 +236,7 @@ export function blackjack(v, ctx, turn) {
   const wrap = h('div', null);
   const dealerTotal = v.dealer.every(Boolean) && v.dealer.length ? total(v.dealer).t : null;
   wrap.append(h('div', { class: 'bj-row dealer' },
-    h('div', { class: 'bj-name' }, '🎩 ディーラー', dealerTotal != null ? h('span', { class: 'bj-total' }, dealerTotal > 21 ? `${dealerTotal} バースト` : dealerTotal) : null),
+    h('div', { class: 'bj-name' }, icon('hat', 24), 'ディーラー', dealerTotal != null ? h('span', { class: 'bj-total' }, dealerTotal > 21 ? `${dealerTotal} バースト` : dealerTotal) : null),
     h('div', { class: 'bj-cards' }, v.dealer.map(c => cardEl(c)))));
   wrap.append(status(v.phase === 'bet' ? `第${v.round + 1}回／全${v.rounds}回　チップをかけてください` :
     v.phase === 'play' ? `${nameOf(v, turn)}さんの番です` : v.phase === 'dealer' ? 'ディーラーの番です' :
@@ -245,7 +246,7 @@ export function blackjack(v, ctx, turn) {
   v.players.forEach((p, i) => {
     const t = v.hands[i].length ? total(v.hands[i]).t : null;
     const row = h('div', { class: 'bj-row' + (i === turn ? ' turn' : '') },
-      h('div', { class: 'bj-name' }, `${p.icon} ${p.name}`, h('span', { class: 'bj-chips' }, `${v.chips[i]}点`),
+      h('div', { class: 'bj-name' }, whoEl(p.cpu ? { ...p, icon: 'cpu' } : p, 24), h('span', { class: 'bj-chips' }, `${v.chips[i]}点`),
         v.bets[i] ? h('span', { class: 'badge' }, `かけ ${v.bets[i]}`) : null,
         t != null ? h('span', { class: 'bj-total' }, t) : null,
         STATUS[v.status[i]] ? h('span', { class: 'badge' }, STATUS[v.status[i]]) : null,
@@ -270,7 +271,7 @@ export function blackjack(v, ctx, turn) {
 // ================= ハイ＆ロー =================
 export function highlow(v, ctx) {
   const wrap = h('div', { style: { position: 'relative' } });
-  wrap.append(h('div', { class: 'muted', style: { color: '#cfe5da', textAlign: 'center' } }, `第${Math.min(v.round + 1, v.rounds)}回／全${v.rounds}回`));
+  wrap.append(h('div', { class: 'note-felt' }, `第${Math.min(v.round + 1, v.rounds)}回／全${v.rounds}回`));
   wrap.append(h('div', { class: 'lc-center' },
     h('div', { style: { textAlign: 'center' } }, h('div', { class: 'big-card' }, cardEl(v.cur)), h('div', { class: 'pile-label' }, 'いまのカード')),
     h('div', { style: { fontSize: '28px' } }, '→'),
@@ -289,7 +290,7 @@ export function highlow(v, ctx) {
   } else if (v.phase === 'reveal' && v.last) {
     const L = v.last;
     wrap.append(status(`答えは「${GUESS[L.ans]}」`, true),
-      note(v.players.map((p, i) => `${p.name}：${L.guesses[i] ? GUESS[L.guesses[i]].replace(/（.*）/, '') : '-'}${L.gained[i] ? ` ⭕+${L.gained[i]}` : ' ❌'}`).join('　')));
+      note(v.players.map((p, i) => `${p.name}：${L.guesses[i] ? GUESS[L.guesses[i]].replace(/（.*）/, '') : '-'}${L.gained[i] ? `（当たり +${L.gained[i]}）` : '（はずれ）'}`).join('　')));
   } else wrap.append(status('ゲーム終了'));
   return wrap;
 }

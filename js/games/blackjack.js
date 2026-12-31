@@ -18,7 +18,7 @@ const isBJ = cards => cards.length === 2 && total(cards).t === 21;
 export default {
   id: 'blackjack',
   name: 'ブラックジャック',
-  icon: '🎰',
+  tint: '#C6F3E2',
   desc: 'ディーラーより21に近づけたら勝ち。21を超えたら負けです。チップはサイト内の点数だけで、お金は使いません。',
   minPlayers: 1,
   maxPlayers: 6,

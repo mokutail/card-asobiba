@@ -9,7 +9,7 @@ export const titleOf = (rank, n) => (rank === n ? '大貧民' : rank === n - 1 &
 export default {
   id: 'daifugo',
   name: '大富豪',
-  icon: '👑',
+  tint: '#FFE9A8',
   desc: '場より強いカードを同じ枚数で出していき、早く手札をなくした人から上がり。革命・8切り・11バック・階段など、ルールを選べます。',
   minPlayers: 2,
   maxPlayers: 6,

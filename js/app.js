@@ -1,4 +1,5 @@
-import { h, toast, modal, copyText, sound, clean } from './ui.js';
+import { h, toast, modal, copyText, sound, clean, cardEl, av, who } from './ui.js';
+import { gameArt, icon, medal } from './art.js';
 import { renderTable, resetTable } from './ui-games.js';
 import { GAMES, GAME_LIST, Driver, defaultOptions } from './games/index.js';
 import * as C from './cloud.js';
@@ -13,11 +14,11 @@ const onLeave = fn => cleanup.push(fn);
 function renderTop() {
   const p = C.cloud.profile || C.localProfile();
   $top.replaceChildren(
-    h('a', { class: 'logo', href: '#/' }, h('span', { class: 'suits' }, '♠♥♦♣'), SITE_NAME),
+    h('a', { class: 'logo', href: '#/' }, SITE_NAME),
     h('div', { class: 'sp' }),
-    h('a', { class: 'iconbtn', href: '#/rank', title: 'ランキング' }, '🏆'),
-    h('button', { class: 'iconbtn', title: '効果音', onclick: () => { sound.on = !sound.on; renderTop(); } }, sound.on ? '🔊' : '🔈'),
-    h('a', { class: 'chip', href: '#/me' }, h('span', { class: 'ic' }, p.icon), h('span', null, p.name || 'ゲスト'),
+    h('a', { class: 'iconbtn', href: '#/rank', title: 'ランキング', 'aria-label': 'ランキング' }, icon('trophy', 24)),
+    h('button', { class: 'iconbtn', title: '効果音', 'aria-label': sound.on ? '効果音を消す' : '効果音を出す', onclick: () => { sound.on = !sound.on; renderTop(); } }, icon(sound.on ? 'sound' : 'mute', 24)),
+    h('a', { class: 'chip', href: '#/me' }, av(p.icon, 30), h('span', { class: 'nm' }, p.name || 'ゲスト'),
       h('span', { class: 'tag' + (C.isRegistered() ? ' reg' : '') }, C.isRegistered() ? '登録済み' : 'ゲスト')),
   );
 }
@@ -48,56 +49,67 @@ const needCloud = () => {
 };
 
 // ================= ホーム =================
+const peopleText = g => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}人` : `${g.minPlayers}〜${g.maxPlayers}人`);
+const artBox = (g, size = 56) => { const a = gameArt(g.id, size); a.style.setProperty('--tint', g.tint); return a; };
+
+async function createRoomFor(gameId) {
+  if (!needCloud()) return;
+  try { const code = await C.createRoom(gameId || 'memory'); location.hash = '#/room/' + code; }
+  catch (e) { toast(e.message); }
+}
+
+// ゲームを選んだときに出るパネル
+function openGame(g) {
+  modal((box, close) => {
+    box.append(
+      h('div', { class: 'sheet-head' }, artBox(g, 60), h('div', null, h('h2', null, g.name),
+        h('div', { class: 'facts' }, h('span', { class: 'fact' }, peopleText(g)), h('span', { class: 'fact' }, g.cpu ? 'CPUと遊べる' : '人どうしで遊ぶ')))),
+      h('p', { class: 'muted', style: { fontSize: '14px' } }, g.desc),
+      g.note ? h('p', { class: 'muted' }, g.note) : null,
+      h('div', { style: { display: 'grid', gap: '10px', marginTop: '14px' } },
+        h('button', { class: 'btn primary big', onclick: () => { close(); createRoomFor(g.id); } }, '部屋をつくって友達を呼ぶ'),
+        h('button', { class: 'btn', onclick: () => { close(); location.hash = '#/local/' + g.id; } }, 'この端末で遊ぶ')));
+  });
+}
+
 function home() {
-  const codeIn = h('input', { class: 'text code grow', placeholder: 'ABC123', maxLength: 6 });
-  const join = async () => {
+  const codeIn = h('input', { class: 'text code grow', placeholder: 'コード', maxLength: 6, 'aria-label': '部屋コード' });
+  const join = () => {
     if (!needCloud()) return;
     const code = codeIn.value.trim().toUpperCase();
     if (code.length !== 6) return toast('6文字の部屋コードを入れてください');
     location.hash = '#/room/' + code;
   };
-  const create = async gameId => {
-    if (!needCloud()) return;
-    try { const code = await C.createRoom(gameId || 'memory'); location.hash = '#/room/' + code; }
-    catch (e) { toast(e.message); }
-  };
+  codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') join(); });
+  // 扇形に広げた手札（毎回ちがうカード）
+  const pool = ['H1', 'S7', 'D13', 'C12', 'H10', 'S11', 'D2', 'C9', 'H5', 'S1'].sort(() => Math.random() - 0.5).slice(0, 5);
+  const fan = h('div', { class: 'fan', 'aria-hidden': 'true' }, pool.map((c, i) =>
+    cardEl(c, { style: { transform: `rotate(${(i - 2) * 13}deg) translateY(${Math.abs(i - 2) * 6}px)` } })));
   const invites = h('div');
   $main.replaceChildren(
     invites,
     h('section', { class: 'hero' },
       h('div', null,
-        h('h1', null, '友達とトランプで遊ぼう'),
-        h('p', { class: 'lead' }, '部屋を作ってURLかコードを送るだけ。アプリのインストールも登録もいりません。登録すると戦績やランキング、フレンド機能が使えます。'),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn primary', onclick: () => create('memory') }, '＋ 部屋を作る'),
-          h('a', { class: 'btn', href: '#/local/memory' }, 'この端末で遊ぶ'))),
-      h('div', { class: 'card-box join' },
-        h('h3', null, '部屋コードで参加'),
-        h('div', { class: 'row' }, codeIn, h('button', { class: 'btn green', onclick: join }, '参加')),
-        h('p', { class: 'muted' }, '友達から届いたURLを開くか、6文字のコードを入れてください。'),
-        !C.configured() ? h('div', { class: 'notice' }, 'いまは「この端末で遊ぶ」だけ使えます。オンライン対戦と登録は、Firebaseを設定すると使えるようになります。') : null)),
-    h('h2', null, 'ゲーム'),
-    h('div', { class: 'games' }, GAME_LIST.map(g => h('div', { class: 'card-box game-tile' },
-      h('div', { class: 'head' }, h('div', { class: 'emoji' }, g.icon), h('div', null, h('h3', null, g.name),
-        h('div', { class: 'pill' }, `${g.minPlayers === g.maxPlayers ? g.minPlayers : g.minPlayers + '〜' + g.maxPlayers}人${g.cpu ? '・CPUあり' : '・人どうしで'}`))),
-      h('p', null, g.desc),
-      h('div', { class: 'btns' },
-        h('button', { class: 'btn small primary', onclick: () => create(g.id) }, 'オンライン'),
-        h('a', { class: 'btn small', href: '#/local/' + g.id }, 'この端末で'))))),
-    h('h2', null, '遊び方'),
-    h('div', { class: 'card-box' }, h('ol', { class: 'muted', style: { margin: 0, paddingLeft: '1.3em' } },
-      h('li', null, '「部屋を作る」を押して、ゲームとルールを選びます。'),
-      h('li', null, '表示されたURLかコードを、LINEなどで友達に送ります。'),
-      h('li', null, 'みんなが入ったら「はじめる」。空いた席にはCPUを入れられます。'),
-      h('li', null, '「ひとことで、なりきり！」は声で演じるゲームなので、通話をつなぎながら遊んでください。'))),
+        h('h1', { class: 'on-sky' }, '友達とトランプ。', h('br'), 'URLを送るだけ。'),
+        h('p', { class: 'lead' }, '登録もアプリもいりません。登録すると戦績とランキングが残ります。'),
+        fan),
+      h('div', { class: 'card-box join-box' },
+        h('button', { class: 'btn primary big block', onclick: () => createRoomFor('memory') }, '部屋をつくる'),
+        h('div', { class: 'or' }, '友達の部屋に入る'),
+        h('div', { class: 'row' }, codeIn, h('button', { class: 'btn green', onclick: join }, '入る')),
+        h('a', { class: 'btn block', href: '#/local/memory' }, 'この端末だけで遊ぶ'),
+        !C.configured() ? h('div', { class: 'notice' }, 'いまは「この端末だけで遊ぶ」だけ使えます。') : null)),
+    h('h2', { class: 'on-sky' }, 'あそべるゲーム'),
+    h('div', { class: 'gtiles' }, GAME_LIST.map(g => h('button', { class: 'gtile', onclick: () => openGame(g) },
+      artBox(g, 58), h('span', { class: 'gname' }, g.name), h('span', { class: 'gmeta' }, peopleText(g) + (g.cpu ? '　CPUあり' : ''))))),
   );
   if (C.cloud.ready) {
     onLeave(C.watchInvites(list => {
       invites.replaceChildren(...list.map(iv => h('div', { class: 'invite' },
-        h('span', { style: { fontSize: '24px' } }, iv.icon),
-        h('div', { class: 'grow' }, `${iv.name}さんから「${GAMES[iv.game]?.name || 'ゲーム'}」の招待が届いています`),
-        h('button', { class: 'btn small primary', onclick: () => { C.clearInvite(iv.id); location.hash = '#/room/' + iv.code; } }, '参加'),
-        h('button', { class: 'btn small', onclick: () => C.clearInvite(iv.id) }, '×'))));
+        av(iv.icon, 34),
+        h('div', { class: 'grow' }, `${iv.name}さんから「${GAMES[iv.game]?.name || 'ゲーム'}」に招待されました`),
+        h('button', { class: 'btn small green', onclick: () => { C.clearInvite(iv.id); location.hash = '#/room/' + iv.code; } }, '入る'),
+        h('button', { class: 'btn small', 'aria-label': '招待を消す', onclick: () => C.clearInvite(iv.id) }, '消す'))));
     }));
   }
 }
@@ -107,10 +119,10 @@ let local = null; // { gameId, options, players, driver }
 
 function defaultLocalPlayers(g) {
   const me = C.cloud.profile || C.localProfile();
-  if (!g.cpu) return [...Array(g.minPlayers)].map((_, i) => ({ name: i ? `プレイヤー${i + 1}` : me.name || 'プレイヤー1', icon: i ? C.ICONS[(i * 3) % C.ICONS.length] : me.icon, cpu: false }));
+  if (!g.cpu) return [...Array(g.minPlayers)].map((_, i) => ({ name: i ? `プレイヤー${i + 1}` : me.name || 'プレイヤー1', icon: i ? C.ICONS[(i * 3 + 1) % C.ICONS.length] : me.icon, cpu: false }));
   const n = { memory: 2, speed: 2, highlow: 2, blackjack: 2, oldmaid: 3, doubt: 3 }[g.id] || 4;
   return [{ name: me.name || 'あなた', icon: me.icon, cpu: false },
-    ...[...Array(n - 1)].map((_, i) => ({ name: `CPU${i + 1}`, icon: '🤖', cpu: true, level: 'normal' }))];
+    ...[...Array(n - 1)].map((_, i) => ({ name: `CPU${i + 1}`, icon: 'cpu', cpu: true, level: 'normal' }))];
 }
 
 function optionEditor(g, opts, onChange, disabled = false) {
@@ -126,23 +138,23 @@ function localSetup(gameId) {
   const draw = () => {
     const P = local.players;
     $main.replaceChildren(
-      h('div', { class: 'tabs' }, GAME_LIST.map(x => h('a', { class: 'tab' + (x.id === g.id ? ' on' : ''), href: '#/local/' + x.id }, x.icon + ' ' + x.name))),
-      h('h1', null, `${g.icon} ${g.name}`),
-      h('p', { class: 'lead' }, g.desc),
+      h('div', { class: 'tabs' }, GAME_LIST.map(x => h('a', { class: 'tab' + (x.id === g.id ? ' on' : ''), href: '#/local/' + x.id }, gameArt(x.id, 24), x.name))),
+      h('h1', { class: 'on-sky' }, g.name),
+      h('p', { class: 'lead', style: { color: '#fff' } }, g.desc),
       h('div', { class: 'grid2' },
         h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, 'ルール'),
           optionEditor(g, local.options, (k, v) => { local.options[k] = v; })),
         h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, `参加する人（${P.length}人）`),
           ...P.map((p, i) => h('div', { class: 'row', style: { marginBottom: '8px' } },
-            h('span', { style: { fontSize: '22px' } }, p.icon),
+            av(p.icon, 30),
             p.cpu
               ? h('select', { class: 'text grow', onchange: e => { p.level = e.target.value; p.name = `CPU${i}（${{ easy: 'よわい', normal: 'ふつう', hard: 'つよい' }[p.level]}）`; } },
                 [['easy', 'CPU よわい'], ['normal', 'CPU ふつう'], ['hard', 'CPU つよい']].map(([v, t]) => h('option', { value: v, selected: p.level === v }, t)))
               : h('input', { class: 'text grow', value: p.name, maxLength: 12, oninput: e => { p.name = e.target.value; } }),
             P.length > g.minPlayers && i > 0 ? h('button', { class: 'btn small', onclick: () => { P.splice(i, 1); draw(); } }, '削除') : null)),
           h('div', { class: 'row' },
-            P.length < g.maxPlayers ? h('button', { class: 'btn small', onclick: () => { P.push({ name: `プレイヤー${P.filter(x => !x.cpu).length + 1}`, icon: C.ICONS[(P.length * 3) % C.ICONS.length], cpu: false }); draw(); } }, '＋ 人') : null,
-            g.cpu && P.length < g.maxPlayers ? h('button', { class: 'btn small', onclick: () => { P.push({ name: `CPU${P.length}`, icon: '🤖', cpu: true, level: 'normal' }); draw(); } }, '＋ CPU') : null),
+            P.length < g.maxPlayers ? h('button', { class: 'btn small', onclick: () => { P.push({ name: `プレイヤー${P.filter(x => !x.cpu).length + 1}`, icon: C.ICONS[(P.length * 3 + 1) % C.ICONS.length], cpu: false }); draw(); } }, '人を足す') : null,
+            g.cpu && P.length < g.maxPlayers ? h('button', { class: 'btn small', onclick: () => { P.push({ name: `CPU${P.length}`, icon: 'cpu', cpu: true, level: 'normal' }); draw(); } }, 'CPUを足す') : null),
           g.hidden && P.filter(p => !p.cpu).length > 1 ? h('p', { class: 'muted' }, '人が2人以上のときは、手番ごとに画面を隠して端末を渡しながら遊びます。') : null,
           g.note ? h('p', { class: 'muted' }, g.note.replace('オンラインで遊ぶときは、', '')) : null)),
       h('div', { style: { textAlign: 'center', marginTop: '20px' } },
@@ -188,7 +200,7 @@ function localPlay() {
       document.querySelector('.cover')?.remove();
       const p = s.players[seat];
       document.body.append(h('div', { class: 'cover' }, h('div', null,
-        h('div', { class: 'ic' }, p.icon), h('h2', null, `${p.name}さんの番です`),
+        av(p.icon, 72), h('h2', null, `${p.name}さんの番です`),
         h('p', null, 'ほかの人は画面を見ないでください'),
         h('button', { class: 'btn primary', onclick: e => { e.currentTarget.closest('.cover').remove(); shownSeat = coverFor; draw(local.driver.state); } }, '見る'))));
       return;
@@ -229,8 +241,8 @@ function showResult(key, g, s, ranks, actions, record) {
     const close = modal((box, close) => {
       box.append(h('h2', null, '結果'),
         ...order.map(o => h('div', { class: 'res-row' + (o.rk === 1 ? ' first' : '') },
-          h('span', { class: 'rk' }, o.rk === 1 ? '👑' : o.rk + '位'),
-          h('span', { style: { fontSize: '22px' } }, o.p.icon),
+          h('span', { class: 'rk' }, o.rk === 1 ? icon('crown', 28) : o.rk + '位'),
+          av(o.p.icon, 30),
           h('span', { class: 'grow' }, o.p.name),
           h('span', { class: 'muted' }, g.scoreText({ ...s, counts: s.counts || s.hands?.map(x => x?.length ?? 0) }, o.i)))),
         h('div', { class: 'row', style: { marginTop: '16px', justifyContent: 'center' } },
@@ -366,21 +378,21 @@ async function roomPage(code) {
                 // CPUが遊べないゲームに切り替えたら、CPUの席を外す
                 if (!x.cpu) for (const [k, st] of Object.entries(seats)) if (st.cpu) upd['seats/' + k] = null;
                 C.setRoom(code, upd);
-              } }, x.icon + ' ' + x.name)))
-            : h('h2', { style: { margin: '6px 0' } }, `${g.icon} ${g.name}`),
+              } }, gameArt(x.id, 24), x.name)))
+            : h('h2', { style: { margin: '6px 0' } }, g.name),
           optionEditor(g, room.options || {}, (k, val) => C.setRoom(code, { [`options/${k}`]: val }), !isHost),
           g.note ? h('p', { class: 'muted' }, g.note) : null)),
-      h('h2', null, `参加者（${Object.keys(seats).length} / ${g.maxPlayers}）`),
+      h('h2', { class: 'on-sky' }, `参加者　${Object.keys(seats).length}／${g.maxPlayers}人`),
       h('div', { class: 'seats' }, [...keys, ...extra].map(k => {
         const s = seats[k];
         if (!s) {
           return h('div', { class: 'seat empty' }, '空き席',
             isHost && g.cpu ? h('select', { class: 'text', style: { marginLeft: 'auto', padding: '4px 6px', fontSize: '13px' }, onchange: e => {
               const lv = e.target.value; if (!lv) return;
-              C.setSeat(code, k, { cpu: true, level: lv, name: `CPU（${{ easy: 'よわい', normal: 'ふつう', hard: 'つよい' }[lv]}）`, icon: '🤖', uid: 'cpu' });
-            } }, h('option', { value: '' }, '＋CPU'), h('option', { value: 'easy' }, 'よわい'), h('option', { value: 'normal' }, 'ふつう'), h('option', { value: 'hard' }, 'つよい')) : null);
+              C.setSeat(code, k, { cpu: true, level: lv, name: `CPU（${{ easy: 'よわい', normal: 'ふつう', hard: 'つよい' }[lv]}）`, icon: 'cpu', uid: 'cpu' });
+            } }, h('option', { value: '' }, 'CPUを入れる'), h('option', { value: 'easy' }, 'よわい'), h('option', { value: 'normal' }, 'ふつう'), h('option', { value: 'hard' }, 'つよい')) : null);
         }
-        return h('div', { class: 'seat' }, h('span', { class: 'ic' }, s.icon),
+        return h('div', { class: 'seat' }, av(s.icon, 38),
           h('div', { class: 'grow' }, h('div', { class: 'nm' }, s.name),
             h('div', { class: 'muted', style: { fontSize: '12px' } },
               s.cpu ? 'CPU' : [h('span', { class: 'dot' + (online[s.uid] ? ' on' : '') }), ' ', s.uid === room.host ? 'ホスト' : '参加者', s.reg ? '・登録済み' : '・ゲスト', s.uid === uid ? '（あなた）' : ''])),
@@ -395,8 +407,8 @@ async function roomPage(code) {
     );
     if (C.isRegistered()) {
       const off = C.watchFriends(list => {
-        friendsBox.replaceChildren(h('h2', null, 'フレンドを招待'), list.length
-          ? h('div', { class: 'seats' }, list.map(f => h('div', { class: 'seat' }, h('span', { class: 'ic' }, f.icon),
+        friendsBox.replaceChildren(h('h2', { class: 'on-sky' }, 'フレンドを招待'), list.length
+          ? h('div', { class: 'seats' }, list.map(f => h('div', { class: 'seat' }, av(f.icon, 38),
             h('div', { class: 'grow' }, h('div', { class: 'nm' }, f.name), h('div', { class: 'muted', style: { fontSize: '12px' } }, h('span', { class: 'dot' + (f.online ? ' on' : '') }), f.online ? ' オンライン' : ' オフライン')),
             h('button', { class: 'btn small', onclick: async () => { try { await C.sendInvite(f.uid, code, room.game); toast(`${f.name}さんを招待しました`); } catch (e) { toast('招待できませんでした'); } } }, '招待'))))
           : h('p', { class: 'muted' }, 'フレンドはまだいません。マイページでフレンドコードを交換できます。'));
@@ -410,14 +422,14 @@ async function roomPage(code) {
 async function mePage() {
   const p = { ...(C.cloud.profile || C.localProfile()) };
   const nameIn = h('input', { class: 'text grow', value: p.name || '', maxLength: 12, placeholder: '名前（12文字まで）' });
-  let icon = p.icon;
+  let picked = C.ICONS.includes(p.icon) ? p.icon : C.ICONS[0];
   const icons = h('div', { class: 'icons' });
-  const drawIcons = () => icons.replaceChildren(...C.ICONS.map(ic => h('button', { class: ic === icon ? 'on' : '', onclick: () => { icon = ic; drawIcons(); } }, ic)));
+  const drawIcons = () => icons.replaceChildren(...C.ICONS.map(ic => h('button', { class: ic === picked ? 'on' : '', 'aria-label': 'アバター', onclick: () => { picked = ic; drawIcons(); } }, av(ic, 40))));
   drawIcons();
   const save = async () => {
     const name = nameIn.value.trim() || 'ゲスト';
-    if (C.cloud.ready) await C.updateProfile({ name, icon });
-    else { C.saveLocalProfile({ name, icon }); }
+    if (C.cloud.ready) await C.updateProfile({ name, icon: picked });
+    else { C.saveLocalProfile({ name, icon: picked }); }
     renderTop();
     toast('保存しました');
   };
@@ -425,15 +437,15 @@ async function mePage() {
   const statsBox = h('div', { class: 'card-box' });
   const friendBox = h('div', { class: 'card-box' });
   $main.replaceChildren(
-    h('h1', null, 'マイページ'),
+    h('h1', { class: 'on-sky' }, 'マイページ'),
     h('div', { class: 'grid2' },
-      h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, '名前とアイコン'),
+      h('div', { class: 'card-box' }, h('h3', { style: { marginTop: 0 } }, '名前とアバター'),
         h('div', { class: 'row', style: { marginBottom: '12px' } }, nameIn), icons,
         h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onclick: save }, '保存')),
         !C.isRegistered() ? h('p', { class: 'muted' }, 'ゲストのあいだは、この端末にだけ保存されます。') : null),
       accountBox),
-    h('h2', null, '戦績'), statsBox,
-    h('h2', null, 'フレンド'), friendBox,
+    h('h2', { class: 'on-sky' }, '戦績'), statsBox,
+    h('h2', { class: 'on-sky' }, 'フレンド'), friendBox,
   );
 
   // アカウント
@@ -472,7 +484,7 @@ async function mePage() {
     const st = await C.myStats();
     statsBox.append(h('table', { class: 'list' },
       h('tr', null, h('th', null, 'ゲーム'), h('th', { class: 'num' }, '遊んだ'), h('th', { class: 'num' }, '1位'), h('th', { class: 'num' }, '1位率'), h('th', { class: 'num' }, 'うちオンライン')),
-      GAME_LIST.map(g => { const x = st[g.id] || {}; return h('tr', null, h('td', null, g.icon + ' ' + g.name),
+      GAME_LIST.map(g => { const x = st[g.id] || {}; return h('tr', null, h('td', null, h('span', { class: 'who' }, gameArt(g.id, 24), g.name)),
         h('td', { class: 'num' }, x.plays || 0), h('td', { class: 'num' }, x.wins || 0),
         h('td', { class: 'num' }, x.plays ? Math.round((x.wins / x.plays) * 100) + '%' : '—'), h('td', { class: 'num' }, x.online || 0)); })));
   } else statsBox.append(h('p', { class: 'muted', style: { margin: 0 } }, '登録すると、遊んだ回数や1位の回数が記録されます。'));
@@ -485,7 +497,7 @@ async function mePage() {
       h('button', { class: 'btn green', onclick: async () => { try { await C.addFriend(codeIn.value); codeIn.value = ''; toast('フレンドに追加しました'); } catch (e) { toast(e.message); } } }, '追加')),
       h('p', { class: 'muted' }, '相手のフレンドコードを入れると、おたがいのフレンドになります。部屋の画面からフレンドを招待できます。'), list);
     onLeave(C.watchFriends(fs => list.replaceChildren(fs.length ? h('div', { class: 'seats' }, fs.map(f => h('div', { class: 'seat' },
-      h('span', { class: 'ic' }, f.icon), h('div', { class: 'grow' }, h('div', { class: 'nm' }, f.name),
+      av(f.icon, 38), h('div', { class: 'grow' }, h('div', { class: 'nm' }, f.name),
         h('div', { class: 'muted', style: { fontSize: '12px' } }, h('span', { class: 'dot' + (f.online ? ' on' : '') }), f.online ? ' オンライン' : ' オフライン')),
       h('button', { class: 'btn small', onclick: () => { if (confirm(`${f.name}さんをフレンドから外しますか？`)) C.removeFriend(f.uid); } }, '外す')))) : h('p', { class: 'muted' }, 'まだフレンドはいません。'))));
   } else friendBox.append(h('p', { class: 'muted', style: { margin: 0 } }, '登録すると、フレンドコードでフレンドになり、部屋に招待できるようになります。'));
@@ -495,9 +507,9 @@ async function mePage() {
 async function rankPage(gameId) {
   const g = GAMES[gameId] || GAMES.memory;
   const body = h('div', { class: 'card-box' }, h('p', { class: 'muted' }, '読み込み中…'));
-  $main.replaceChildren(h('h1', null, '🏆 ランキング'),
-    h('p', { class: 'lead' }, '登録している人の、オンライン対戦（人が2人以上）での1位の回数です。CPUだけとの対戦や、この端末での対戦は数えません。'),
-    h('div', { class: 'tabs' }, GAME_LIST.map(x => h('a', { class: 'tab' + (x.id === g.id ? ' on' : ''), href: '#/rank/' + x.id }, x.icon + ' ' + x.name))),
+  $main.replaceChildren(h('h1', { class: 'on-sky' }, 'ランキング'),
+    h('p', { class: 'lead', style: { color: '#fff' } }, '登録している人の、オンライン対戦（人が2人以上）での1位の回数です。CPUだけとの対戦や、この端末での対戦は数えません。'),
+    h('div', { class: 'tabs' }, GAME_LIST.map(x => h('a', { class: 'tab' + (x.id === g.id ? ' on' : ''), href: '#/rank/' + x.id }, gameArt(x.id, 24), x.name))),
     body);
   if (!C.configured()) { body.replaceChildren(h('div', { class: 'notice' }, 'ランキングはFirebaseの設定後に使えます。')); return; }
   if (!C.cloud.ready) await new Promise(res => { const off = C.onCloud(c => { if (c.ready) { off(); res(); } }); });
@@ -506,8 +518,8 @@ async function rankPage(gameId) {
     const me = C.cloud.user.uid;
     body.replaceChildren(list.length ? h('table', { class: 'list' },
       h('tr', null, h('th', null, '順位'), h('th', null, '名前'), h('th', { class: 'num' }, '1位'), h('th', { class: 'num' }, '対戦'), h('th', { class: 'num' }, '1位率')),
-      list.map((x, i) => h('tr', { style: x.uid === me ? { background: '#fff4d9' } : null },
-        h('td', null, i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1), h('td', null, `${x.icon || ''} ${x.name || ''}`),
+      list.map((x, i) => h('tr', { style: x.uid === me ? { background: '#FFF3C4' } : null },
+        h('td', null, i < 3 ? medal(i + 1) : i + 1), h('td', null, who(x, 26)),
         h('td', { class: 'num' }, x.wins), h('td', { class: 'num' }, x.plays), h('td', { class: 'num' }, (x.rate ?? 0) + '%'))))
       : h('p', { class: 'muted', style: { margin: 0 } }, 'まだ記録がありません。'));
   } catch (e) { body.replaceChildren(h('p', { class: 'muted' }, '読み込めませんでした：' + e.message)); }

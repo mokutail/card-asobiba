@@ -21,7 +21,7 @@ function removePairs(hand) {
 export default {
   id: 'oldmaid',
   name: 'ババ抜き',
-  icon: '🤡',
+  tint: '#E2D9FF',
   desc: '隣の人からカードを1枚引き、同じ数字がそろったら捨てます。最後にジョーカーを持っていた人の負け。',
   minPlayers: 2,
   maxPlayers: 6,

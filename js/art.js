@@ -1,0 +1,111 @@
+// サイト専用の絵（ゲームの絵・アバター・小さなアイコン）。絵文字は使わない
+const INK = '#24215C';
+const S = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+const wrap = (svg, cls) => {
+  const el = document.createElement('span');
+  el.className = cls;
+  el.innerHTML = svg;
+  return el;
+};
+
+// ---------- アバター ----------
+const AV = [
+  ['#FFD23F', 'S'], ['#FF5A8A', 'H'], ['#22C79A', 'C'], ['#7C6CF2', 'D'],
+  ['#FF8A3D', 'H'], ['#3FC1F0', 'S'], ['#B6E35A', 'D'], ['#F7A6C8', 'C'],
+  ['#FFFFFF', 'S'], ['#5B8CFF', 'H'], ['#FFB000', 'C'], ['#9AE6D9', 'D'],
+];
+export const AVATAR_IDS = AV.map((_, i) => 'a' + i);
+const SUIT_PATH = {
+  S: 'M0,-8 C4,-3 8,0 8,3.5 C8,7 3.5,7.5 1.2,5.2 L2.5,9 L-2.5,9 L-1.2,5.2 C-3.5,7.5 -8,7 -8,3.5 C-8,0 -4,-3 0,-8Z',
+  H: 'M0,8 C-4,4 -8,1 -8,-3 C-8,-6 -4,-8 0,-4 C4,-8 8,-6 8,-3 C8,1 4,4 0,8Z',
+  D: 'M0,-8 L6,0 L0,8 L-6,0Z',
+};
+// クラブは丸3つと軸で描く
+const suitShape = (k, fill) => (k === 'C'
+  ? `<circle cx="0" cy="-4" r="3.8" fill="${fill}"/><circle cx="-4.2" cy="2" r="3.8" fill="${fill}"/><circle cx="4.2" cy="2" r="3.8" fill="${fill}"/><path d="M0,0 L2.2,9 L-2.2,9Z" fill="${fill}"/>`
+  : `<path d="${SUIT_PATH[k]}" fill="${fill}"/>`);
+function avatarIndex(id) {
+  if (typeof id === 'string' && /^a\d+$/.test(id)) return +id.slice(1) % AV.length;
+  let h = 0;
+  for (const ch of String(id || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return h % AV.length;
+}
+export function avatar(id, size = 32) {
+  if (id === 'cpu') {
+    return wrap(`<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">
+      <line x1="24" y1="4" x2="24" y2="11" ${S}/><circle cx="24" cy="4" r="3" fill="#FF5A8A" ${S}/>
+      <rect x="7" y="11" width="34" height="30" rx="9" fill="#C9D3E6" ${S}/>
+      <rect x="12" y="18" width="24" height="12" rx="6" fill="${INK}"/>
+      <circle cx="19" cy="24" r="2.6" fill="#5CF2C7"/><circle cx="29" cy="24" r="2.6" fill="#5CF2C7"/>
+      <line x1="19" y1="35" x2="29" y2="35" ${S}/></svg>`, 'av');
+  }
+  const [bg, suit] = AV[avatarIndex(id)];
+  const red = suit === 'H' || suit === 'D';
+  return wrap(`<svg viewBox="0 0 48 48" width="${size}" height="${size}" aria-hidden="true">
+    <rect x="4" y="5" width="40" height="38" rx="15" fill="${bg}" ${S}/>
+    <circle cx="17.5" cy="22" r="3.2" fill="${INK}"/><circle cx="30.5" cy="22" r="3.2" fill="${INK}"/>
+    <circle cx="18.6" cy="20.9" r="1" fill="#fff"/><circle cx="31.6" cy="20.9" r="1" fill="#fff"/>
+    <path d="M19 30 Q24 34.5 29 30" fill="none" ${S}/>
+    <g transform="translate(37 11) scale(.62)">${suitShape(suit, red ? '#E8304F' : INK)}</g>
+  </svg>`, 'av');
+}
+
+// ---------- ゲームの絵 ----------
+const card = (x, y, w, h, r, fill = '#fff', rot = 0) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${S} transform="rotate(${rot} ${x + w / 2} ${y + h / 2})"/>`;
+const suit = (k, x, y, s = 1, fill) => `<g transform="translate(${x} ${y}) scale(${s})">${suitShape(k, fill || (k === 'H' || k === 'D' ? '#E8304F' : INK))}</g>`;
+const ART = {
+  memory: `${card(8, 14, 26, 36, 5, '#5B6BFF', -10)}
+    <path d="M14 24 l14 0 M14 31 l14 0 M14 38 l14 0" stroke="#8F9BFF" stroke-width="3" transform="rotate(-10 21 32)"/>
+    ${card(30, 12, 26, 36, 5, '#fff', 8)}${suit('H', 43, 30, 1.2)}`,
+  lastcall: `${card(6, 16, 24, 34, 5, '#2F6FD1', -18)}${card(20, 12, 24, 34, 5, '#FFD23F', -4)}${card(34, 14, 24, 34, 5, '#E8304F', 12)}
+    <text x="46" y="37" font-family="Dela Gothic One, sans-serif" font-size="13" fill="#fff" text-anchor="middle" transform="rotate(12 46 31)">+2</text>`,
+  daifugo: `<path d="M10 46 L8 18 L21 30 L32 12 L43 30 L56 18 L54 46 Z" fill="#FFD23F" ${S}/>
+    <rect x="10" y="46" width="44" height="8" rx="3" fill="#FFB000" ${S}/>
+    <circle cx="32" cy="34" r="4" fill="#FF5A8A" ${S}/><circle cx="20" cy="38" r="2.6" fill="#22C79A" ${S}/><circle cx="44" cy="38" r="2.6" fill="#22C79A" ${S}/>`,
+  oldmaid: `${card(16, 8, 32, 46, 6, '#fff')}
+    <path d="M22 26 L26 15 L32 22 L38 15 L42 26 Z" fill="#FF5A8A" ${S}/><circle cx="26" cy="15" r="2" fill="#FFD23F" ${S}/><circle cx="38" cy="15" r="2" fill="#FFD23F" ${S}/>
+    <circle cx="27" cy="33" r="2.2" fill="${INK}"/><circle cx="37" cy="33" r="2.2" fill="${INK}"/>
+    <path d="M25 40 Q32 47 39 40" fill="none" ${S}/>`,
+  sevens: `${card(14, 8, 36, 48, 6, '#fff', 6)}
+    <text x="32" y="44" font-family="Dela Gothic One, sans-serif" font-size="30" fill="#E8304F" text-anchor="middle" transform="rotate(6 32 32)">7</text>`,
+  doubt: `${card(8, 16, 28, 38, 5, '#5B6BFF', -8)}
+    <path d="M30 8 h24 a6 6 0 0 1 6 6 v14 a6 6 0 0 1 -6 6 h-12 l-7 7 v-7 h-5 a6 6 0 0 1 -6 -6 v-14 a6 6 0 0 1 6 -6z" fill="#fff" ${S}/>
+    <text x="42" y="29" font-family="Dela Gothic One, sans-serif" font-size="16" fill="#E8304F" text-anchor="middle">?!</text>`,
+  speed: `${card(6, 14, 26, 36, 5, '#fff', -8)}${suit('S', 19, 32, 1.1)}${card(32, 14, 26, 36, 5, '#fff', 8)}${suit('D', 45, 32, 1.1)}
+    <path d="M35 4 L24 30 L33 30 L27 58 L44 24 L34 24 L40 4 Z" fill="#FFD23F" ${S}/>`,
+  blackjack: `${card(6, 12, 26, 36, 5, '#fff', -10)}<text x="19" y="36" font-family="Georgia, serif" font-weight="700" font-size="15" fill="${INK}" text-anchor="middle" transform="rotate(-10 19 30)">A</text>
+    ${card(22, 10, 26, 36, 5, '#fff', 6)}<text x="35" y="34" font-family="Georgia, serif" font-weight="700" font-size="15" fill="#E8304F" text-anchor="middle" transform="rotate(6 35 28)">K</text>
+    <circle cx="46" cy="46" r="12" fill="#FF5A8A" ${S}/><circle cx="46" cy="46" r="6" fill="#fff" ${S}/>`,
+  highlow: `${card(16, 10, 32, 44, 6, '#fff')}
+    <path d="M32 14 L41 25 H35 V30 H29 V25 H23 Z" fill="#22C79A" ${S}/>
+    <path d="M32 50 L41 39 H35 V34 H29 V39 H23 Z" fill="#FF5A8A" ${S}/>`,
+  naruki: `<path d="M8 12 h40 a8 8 0 0 1 8 8 v16 a8 8 0 0 1 -8 8 h-18 l-10 9 v-9 h-4 a8 8 0 0 1 -8 -8 v-16 a8 8 0 0 1 8 -8z" fill="#fff" ${S}/>
+    <text x="28" y="35" font-family="Dela Gothic One, sans-serif" font-size="15" fill="${INK}" text-anchor="middle">はぁ</text>
+    <path d="M50 6 l3 5 M56 12 l5 -2 M44 6 l-1 -4" ${S}/>`,
+};
+export function gameArt(id, size = 56) {
+  return wrap(`<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${ART[id] || ART.memory}</svg>`, 'art');
+}
+
+// ---------- 小さなアイコン ----------
+const ICON = {
+  trophy: `<path d="M8 4 H24 V10 A8 8 0 0 1 8 10 Z" fill="#FFD23F" ${S}/><path d="M8 7 H4 A4 4 0 0 0 9 13 M24 7 H28 A4 4 0 0 1 23 13" fill="none" ${S}/><path d="M16 18 V23 M10 27 H22 L20 23 H12 Z" fill="#FFB000" ${S}/>`,
+  sound: `<path d="M5 12 H10 L17 6 V26 L10 20 H5 Z" fill="#fff" ${S}/><path d="M21 11 Q25 16 21 21 M24 8 Q31 16 24 24" fill="none" ${S}/>`,
+  mute: `<path d="M5 12 H10 L17 6 V26 L10 20 H5 Z" fill="#fff" ${S}/><path d="M21 12 L28 20 M28 12 L21 20" ${S}/>`,
+  crown: `<path d="M5 24 L4 9 L11 15 L16 6 L21 15 L28 9 L27 24 Z" fill="#FFD23F" ${S}/>`,
+  check: `<path d="M6 17 L13 24 L26 9" fill="none" ${S} stroke-width="4"/>`,
+  cross: `<path d="M8 8 L24 24 M24 8 L8 24" ${S} stroke-width="4"/>`,
+  hat: `<path d="M9 22 V9 a3 3 0 0 1 3 -3 h8 a3 3 0 0 1 3 3 V22" fill="${INK}" ${S}/><path d="M4 22 H28 V26 H4 Z" fill="${INK}" ${S}/><rect x="9" y="17" width="14" height="3" fill="#FF5A8A"/>`,
+  mega: `<path d="M5 13 H10 L24 5 V27 L10 19 H5 Z" fill="#FFD23F" ${S}/><path d="M10 19 L12 27 H16 L14 20" fill="#fff" ${S}/>`,
+  mask: `<path d="M5 8 Q16 4 27 8 Q27 24 16 27 Q5 24 5 8 Z" fill="#fff" ${S}/><circle cx="11.5" cy="14" r="2" fill="${INK}"/><circle cx="20.5" cy="14" r="2" fill="${INK}"/><path d="M11 20 Q16 24 21 20" fill="none" ${S}/>`,
+};
+export function icon(name, size = 22) {
+  return wrap(`<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">${ICON[name] || ''}</svg>`, 'ico');
+}
+export function medal(rank, size = 26) {
+  const fill = ['#FFD23F', '#D6DEEB', '#F0A066'][rank - 1] || '#fff';
+  return wrap(`<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true">
+    <path d="M10 2 L14 12 M22 2 L18 12" ${S}/><circle cx="16" cy="20" r="9" fill="${fill}" ${S}/>
+    <text x="16" y="24.5" font-family="Dela Gothic One, sans-serif" font-size="12" fill="${INK}" text-anchor="middle">${rank}</text></svg>`, 'ico');
+}

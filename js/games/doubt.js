@@ -9,7 +9,7 @@ const WINDOW_CPU = 1300;
 export default {
   id: 'doubt',
   name: 'ダウト',
-  icon: '🤥',
+  tint: '#C9E7FF',
   desc: '決められた数字のカードとして裏向きで出します。うそもOK。怪しいと思ったら「ダウト！」と言って見破りましょう。',
   minPlayers: 2,
   maxPlayers: 6,

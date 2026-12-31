@@ -2,6 +2,7 @@
 import { firebaseConfig as fileConfig } from './firebase-config.js';
 const firebaseConfig = globalThis.__FIREBASE_CONFIG || fileConfig; // テスト用に差し替え可
 import { GAMES, Driver, defaultOptions } from './games/index.js';
+import { AVATAR_IDS } from './art.js';
 
 const V = '10.12.2';
 const BASE = globalThis.__FIREBASE_BASE || `https://www.gstatic.com/firebasejs/${V}/`; // __FIREBASE_BASE はテスト用
@@ -15,13 +16,13 @@ const emit = () => listeners.forEach(fn => fn(cloud));
 export const configured = () => !!(firebaseConfig.apiKey && firebaseConfig.databaseURL);
 export const isRegistered = () => !!cloud.user && !cloud.user.isAnonymous;
 
-const ICONS = ['🐑', '🐱', '🐶', '🐰', '🐻', '🐼', '🦊', '🐸', '🐧', '🐿️', '🦉', '🐢', '🐳', '🐹', '🐨', '🦁'];
+const ICONS = AVATAR_IDS;
 export { ICONS };
 
 export function localProfile() {
   let p = {};
   try { p = JSON.parse(localStorage.getItem('profile') || '{}'); } catch {}
-  if (!p.icon) { p.icon = ICONS[Math.floor(Math.random() * 6)]; saveLocalProfile(p); }
+  if (!p.icon || !ICONS.includes(p.icon)) { p.icon = ICONS[Math.floor(Math.random() * ICONS.length)]; saveLocalProfile(p); }
   return { name: p.name || '', icon: p.icon };
 }
 export function saveLocalProfile(p) {
@@ -62,6 +63,7 @@ async function loadProfile() {
   if (!p) {
     p = { name: lp.name || (u.displayName || '').slice(0, 12) || 'ゲスト' + Math.floor(100 + Math.random() * 900), icon: lp.icon };
   }
+  if (!ICONS.includes(p.icon)) p.icon = lp.icon; // 以前の絵文字アイコンは新しいアバターに置きかえる
   p.registered = !u.isAnonymous;
   if (p.registered && !p.friendCode) p.friendCode = await makeFriendCode(u.uid);
   await D.set(r(`profiles/${u.uid}`), p);
@@ -229,7 +231,7 @@ export function watchFriends(cb) {
     for (const [id, o] of offs) if (!ids.includes(id)) { o(); offs.delete(id); data.delete(id); }
     for (const id of ids) {
       if (offs.has(id)) continue;
-      const p = (await val(`profiles/${id}`)) || { name: '？', icon: '❔' };
+      const p = (await val(`profiles/${id}`)) || { name: '？', icon: 'a8' };
       data.set(id, { uid: id, name: p.name, icon: p.icon, online: false });
       offs.set(id, D.onValue(r(`status/${id}`), s => {
         data.get(id).online = !!s.val()?.online;
