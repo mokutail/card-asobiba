@@ -61,14 +61,14 @@ async function createRoomFor(gameId) {
 // ゲームを選んだときに出るパネル
 function openGame(g) {
   modal((box, close) => {
-    box.append(
+    box.append(...clean(
       h('div', { class: 'sheet-head' }, artBox(g, 60), h('div', null, h('h2', null, g.name),
         h('div', { class: 'facts' }, h('span', { class: 'fact' }, peopleText(g)), h('span', { class: 'fact' }, g.cpu ? 'CPUと遊べる' : '人どうしで遊ぶ')))),
       h('p', { class: 'muted', style: { fontSize: '14px' } }, g.desc),
       g.note ? h('p', { class: 'muted' }, g.note) : null,
       h('div', { style: { display: 'grid', gap: '10px', marginTop: '14px' } },
         h('button', { class: 'btn primary big', onclick: () => { close(); createRoomFor(g.id); } }, '部屋をつくって友達を呼ぶ'),
-        h('button', { class: 'btn', onclick: () => { close(); location.hash = '#/local/' + g.id; } }, 'この端末で遊ぶ')));
+        h('button', { class: 'btn', onclick: () => { close(); location.hash = '#/local/' + g.id; } }, 'この端末で遊ぶ'))));
   });
 }
 
