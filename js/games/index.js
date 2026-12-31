@@ -12,9 +12,20 @@ import koikoi from './koikoi.js';
 import bakappana from './bakappana.js';
 import chess from './chess.js';
 import go from './go.js';
+import shogi from './shogi.js';
+import othello from './othello.js';
+import gomoku from './gomoku.js';
+import backgammon from './backgammon.js';
+import poker from './poker.js';
+import sevenbridge from './sevenbridge.js';
+import pageone from './pageone.js';
+import solitaire from './solitaire.js';
+import oichokabu from './oichokabu.js';
+import bozu from './bozu.js';
+import gunjin from './gunjin.js';
 
 // ゲームを増やすときは、ここに足すだけで一覧・部屋・ランキングに出ます
-export const GAME_LIST = [memory, lastcall, daifugo, oldmaid, sevens, doubt, speed, blackjack, highlow, koikoi, bakappana, chess, go, naruki];
+export const GAME_LIST = [memory, lastcall, daifugo, oldmaid, sevens, doubt, speed, blackjack, highlow, poker, sevenbridge, pageone, solitaire, koikoi, bakappana, oichokabu, shogi, chess, go, othello, gomoku, backgammon, gunjin, bozu, naruki];
 export const GAMES = Object.fromEntries(GAME_LIST.map(g => [g.id, g]));
 
 export function defaultOptions(g) {

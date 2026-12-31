@@ -74,9 +74,9 @@ function openGame(g) {
 }
 
 const GROUPS = [
-  ['トランプ', ['memory', 'lastcall', 'daifugo', 'oldmaid', 'sevens', 'doubt', 'speed', 'blackjack', 'highlow']],
-  ['花札', ['koikoi', 'bakappana']],
-  ['盤のゲーム', ['chess', 'go']],
+  ['トランプ', ['memory', 'lastcall', 'daifugo', 'oldmaid', 'sevens', 'doubt', 'speed', 'blackjack', 'highlow', 'poker', 'sevenbridge', 'pageone', 'solitaire']],
+  ['花札・和のあそび', ['koikoi', 'bakappana', 'oichokabu', 'bozu']],
+  ['盤のゲーム', ['shogi', 'chess', 'go', 'othello', 'gomoku', 'backgammon', 'gunjin']],
   ['みんなで話して遊ぶ', ['naruki']],
 ];
 
@@ -135,7 +135,7 @@ let local = null; // { gameId, options, players, driver }
 function defaultLocalPlayers(g) {
   const me = C.cloud.profile || C.localProfile();
   if (!g.cpu) return [...Array(g.minPlayers)].map((_, i) => ({ name: i ? `プレイヤー${i + 1}` : me.name || 'プレイヤー1', icon: i ? C.ICONS[(i * 3 + 1) % C.ICONS.length] : me.icon, cpu: false }));
-  const n = { memory: 2, speed: 2, highlow: 2, blackjack: 2, oldmaid: 3, doubt: 3, koikoi: 2, bakappana: 3, chess: 2, go: 2 }[g.id] || 4;
+  const n = { memory: 2, speed: 2, highlow: 2, blackjack: 2, oldmaid: 3, doubt: 3, koikoi: 2, bakappana: 3, chess: 2, go: 2, shogi: 2, othello: 2, gomoku: 2, backgammon: 2, gunjin: 2, solitaire: 1, oichokabu: 2, poker: 4, pageone: 4, sevenbridge: 3, bozu: 3 }[g.id] || 4;
   return [{ name: me.name || 'あなた', icon: me.icon, cpu: false },
     ...[...Array(n - 1)].map((_, i) => ({ name: `CPU${i + 1}`, icon: 'cpu', cpu: true, level: 'normal' }))];
 }

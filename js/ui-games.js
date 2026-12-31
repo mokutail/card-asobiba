@@ -6,6 +6,8 @@ import { LETTERS } from './games/naruki.js';
 import { GAMES } from './games/index.js';
 import { lastcall, daifugo, doubt, speed, blackjack, highlow } from './ui-games2.js';
 import { koikoi, bakappana, chess, go } from './ui-games3.js';
+import { shogi, othello, gomoku, backgammon, gunjin } from './ui-games4.js';
+import { poker, pageone, sevenbridge, solitaire, oichokabu, bozu } from './ui-games5.js';
 
 let prev = null; // ひとつ前に描いた状態（アニメーション・効果音用）
 
@@ -17,7 +19,7 @@ export function renderTable(root, gameId, v, ctx) {
   const turn = g.turnSeat(v);
   const table = h('div', { class: 'table' });
   table.append(playersBar(g, v, ctx, turn));
-  const body = { memory, oldmaid, sevens, naruki, lastcall, daifugo, doubt, speed, blackjack, highlow, koikoi, bakappana, chess, go }[gameId](v, ctx, turn);
+  const body = { memory, oldmaid, sevens, naruki, lastcall, daifugo, doubt, speed, blackjack, highlow, koikoi, bakappana, chess, go, shogi, othello, gomoku, backgammon, gunjin, poker, pageone, sevenbridge, solitaire, oichokabu, bozu }[gameId](v, ctx, turn);
   table.append(body);
   root.replaceChildren(table);
   if (prev && turn === ctx.seat && turn >= 0 && prev.turn !== turn && !ctx.local) sound.play('turn');
